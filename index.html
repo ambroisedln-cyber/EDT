@@ -2682,12 +2682,16 @@ fdel=async id=>{await _fdel(id);if(UID)sb.storage.from('files').remove([fp(id)])
 
 /* --- démarrage --- */
 sb.auth.onAuthStateChange((ev,ses)=>{if(ev==='PASSWORD_RECOVERY'){show('auth',1);show('aform',0);show('anew',1);$('#asub').textContent='Choisis un nouveau mot de passe.'}});
-(async()=>{if(SHID){showShare(SHID);return}let ses=null;try{ses=(await sb.auth.getSession()).data.session}catch(e){}
+(async()=>{if(SHID){showShare(SHID);return}
+  // Ouverture immédiate avec les données de l'appareil : l'appli s'ouvre même sans réseau
+  let started=false;if(UID&&!location.hash){started=true;try{start()}catch(e){}}
+  let ses=null,err=null;try{const r=await Promise.race([sb.auth.getSession(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),8000))]);ses=r&&r.data&&r.data.session;err=r&&r.error}catch(e){err=e||1}
   if(location.hash&&/type=recovery/.test(location.hash))return;
-  if(!ses){if(UID&&!navigator.onLine){start();return}show('auth',1);return}
+  if(!ses){if(started){if(navigator.onLine&&!err){try{const r2=await sb.auth.getSession();if(!(r2&&r2.data&&r2.data.session)&&!r2.error)show('auth',1)}catch(e){}}return}
+    if(UID&&(!navigator.onLine||err)){start();return}show('auth',1);return}
   if(ses.user.id!==UID){location.replace(back);return}
   if(location.hash||location.search)history.replaceState(null,'',back);
-  UEMAIL=ses.user.email||UEMAIL;start()})();
+  UEMAIL=ses.user.email||UEMAIL;if(!started)start();else{try{pull()}catch(e){}}})();
 /* --- éléments reçus via « Partager » (raccourci iPhone) --- */
 let inboxBusy=0;
 const inboxPull=async()=>{if(!UID||inboxBusy)return;inboxBusy=1;try{const{data,error}=await sb.from('inbox').select('*').eq('user_id',UID).order('created_at');if(error||!data||!data.length)return;
