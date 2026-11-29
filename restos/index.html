@@ -259,6 +259,10 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .del.sure{color:#b3261e;text-decoration:none;background:#fbe4e2;border-radius:999px;padding:10px 18px}
 .mine{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sec);margin-bottom:4px}
 /* compte */
+.pw{position:relative;display:block}.pw input{padding-right:52px!important}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--sec);display:grid;place-items:center;border-radius:10px}
+.eye svg{width:20px;height:20px}.eye.on{color:var(--acc)}
+.pwhint{font-size:13px;color:var(--sec);margin:6px 4px 0;min-height:18px}.pwhint.ok{color:#1f7a3f}.pwhint.bad{color:#b3261e}
 .acctw{display:flex;justify-content:center;margin:12px 0 0}
 .acctb{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-weight:600;font-size:14px;max-width:100%}
 .acctb svg{width:17px;height:17px;color:var(--acc);flex:none}
@@ -312,6 +316,7 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></symbol>
 <symbol id="i-cake" viewBox="0 0 24 24"><path fill="currentColor" d="M5 11h14a2 2 0 0 1 2 2v7H3v-7a2 2 0 0 1 2-2zm1 2v2.2c1 0 1.5-.8 3-.8s2 .8 3 .8 1.5-.8 3-.8 2 .8 3 .8V13zM11 5.5c0-1 1-2.5 1-2.5s1 1.5 1 2.5a1 1 0 0 1-2 0zM11 8h2v3h-2z"/></symbol>
@@ -860,21 +865,28 @@ function openAcct(mode){
     <form id="aForm2" novalidate>
     <p class="ainfo" style="margin-top:4px">${T[1]}</p>
     ${aMode!=='newpass'?'<label class="fld"><span>E-mail</span><input id="amail" type="email" autocomplete="email" inputmode="email" required></label>':''}
-    ${aMode!=='reset'?`<label class="fld"><span>${aMode==='newpass'?'Nouveau mot de passe':'Mot de passe'}</span><input id="apass" type="password" minlength="6" autocomplete="${aMode==='in'?'current-password':'new-password'}" required></label>`:''}
+    ${aMode!=='reset'?`<label class="fld"><span>${aMode==='newpass'?'Nouveau mot de passe':aMode==='up'?'Crée ton mot de passe':'Mot de passe'}</span><span class="pw"><input id="apass" type="password" minlength="6" autocomplete="${aMode==='in'?'current-password':'new-password'}" required><button type="button" class="eye" data-eye="apass" aria-label="Afficher le mot de passe"><svg><use href="#i-eye"/></svg></button></span></label>`:''}
+    ${aMode==='up'||aMode==='newpass'?`<p class="pwhint" id="ahint">6 caractères minimum</p><label class="fld"><span>Confirme le mot de passe</span><span class="pw"><input id="apass2" type="password" minlength="6" autocomplete="new-password" required><button type="button" class="eye" data-eye="apass2" aria-label="Afficher le mot de passe"><svg><use href="#i-eye"/></svg></button></span></label><p class="pwhint" id="amatch"></p>`:''}
     <button type="submit" class="shr main" id="ago">${T[0]}</button>
     <p class="amsg" id="amsg" role="status"></p>
-    ${T[2]?`<button type="button" class="lk" id="asw">${T[2]}</button>`:''}
+    ${T[2]?`<button type="button" class="${aMode==='in'?'shr':'lk'}" id="asw">${aMode==='in'?'Créer un compte':T[2]}</button>`:''}
     ${aMode==='in'?'<button type="button" class="lk" id="afg" style="color:var(--sec)">Mot de passe oublié</button>':''}
-    ${aMode==='up'||aMode==='in'?'<p class="addst">Le même compte marche pour ton emploi du temps et Carnet de route.</p>':''}
     </form>`;
     $('#acbk').onclick=()=>$('#dAcct').close();
     if($('#asw'))$('#asw').onclick=()=>openAcct(aMode==='in'?'up':'in');
     if($('#afg'))$('#afg').onclick=()=>openAcct('reset');
+    A.querySelectorAll('[data-eye]').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.eye);const show=i.type==='password';i.type=show?'text':'password';b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');b.classList.toggle('on',show)});
+    window.checkPw=()=>{const a=$('#apass'),b=$('#apass2'),m=$('#amatch'),h=$('#ahint');if(!a||!b||!m)return;
+      if(h){h.textContent=a.value.length>=6?'Longueur OK':'6 caractères minimum';h.className='pwhint'+(a.value.length>=6?' ok':'')}
+      if(!b.value){m.textContent='';m.className='pwhint';return}
+      const ok=a.value===b.value;m.textContent=ok?'Les deux mots de passe correspondent':'Les deux mots de passe ne correspondent pas';m.className='pwhint '+(ok?'ok':'bad')};
+    ['#apass','#apass2','#amail'].forEach(k=>{if($(k))$(k).addEventListener('input',()=>{checkPw();const m=$('#amsg');if(m&&m.classList.contains('err')){m.textContent='';m.className='amsg'}})});
     $('#aForm2').onsubmit=async e=>{e.preventDefault();
       const email=($('#amail')||{}).value,password=($('#apass')||{}).value,msg=$('#amsg'),btn=$('#ago');
       const say=(t,err)=>{msg.textContent=t;msg.className='amsg'+(err?' err':'')};
       if(aMode!=='newpass'&&!/^\S+@\S+\.\S+$/.test((email||'').trim())){say('Indique une adresse e-mail valide.',true);return}
       if(aMode!=='reset'&&(password||'').length<6){say('Le mot de passe doit faire au moins 6 caractères.',true);return}
+      if((aMode==='up'||aMode==='newpass')&&password!==($('#apass2')||{}).value){say('Les deux mots de passe ne sont pas identiques. Retape-les.',true);$('#apass2').value='';$('#apass2').focus();checkPw();return}
       btn.disabled=true;say('…');
       try{
         if(!sb)throw new Error('offline');
