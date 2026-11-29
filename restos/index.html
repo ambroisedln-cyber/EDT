@@ -148,7 +148,7 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:10px auto 0}
 .sheet{padding:6px 20px 26px}
 .sh-h{display:grid;grid-template-columns:96px 1fr 96px;align-items:center;margin:10px 0 4px}.sh-h h3{text-align:center;grid-column:2}
-.sh-h .bk{grid-column:1;justify-self:start;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;padding:0}.sh-h .bk svg{width:20px;height:20px}
+.sh-h .bk{grid-column:1;justify-self:start;width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--sec);display:grid;place-items:center;padding:0;transition:background .15s}.sh-h .bk svg{width:16px;height:16px}.sh-h .bk:active{background:var(--line)}
 .sh-h .clr2{grid-column:3;justify-self:end;height:34px;padding:0 14px;border-radius:999px;background:var(--accT);color:var(--accI);font-size:14px;font-weight:700}
 .sh-h .clr2:disabled{opacity:.35}
 :focus:not(:focus-visible){outline:none}
@@ -177,8 +177,10 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .hero h3{position:relative;font-size:30px;line-height:1.08;margin:6px 0 8px}
 .hero .meta{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
 .hero .meta span{background:var(--card);border-radius:999px;padding:5px 11px;font-size:13.5px;font-weight:600}
-.hero .close{position:absolute;z-index:3;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center}
-.hero .close svg{width:16px;height:16px}
+.hero .close{position:absolute;z-index:3;right:14px;top:14px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(255,255,255,.55);color:var(--ink);display:grid;place-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .close svg{width:13px;height:13px;opacity:.75}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hero .close{background:rgba(0,0,0,.28)}}
+.hero .close::after{content:"";position:absolute;inset:-8px}
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0 0}
 .acts a,.acts button{height:66px;border:0;border-radius:20px;background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-decoration:none}
 .acts svg{width:20px;height:20px}
@@ -255,6 +257,10 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .acts3 button svg{color:var(--acc)}
 .acts3 [aria-pressed=true]{background:var(--accT);color:var(--accI)}.acts3 [aria-pressed=true] svg{color:var(--accI)}
 .hero .close:focus:not(:focus-visible){outline:none}
+dialog :focus{outline:none}
+dialog :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+dialog.kbd :focus-visible{outline:2px solid var(--acc)}
+dialog:not(.kbd) :focus-visible{outline:none}
 .del{display:block;margin:22px auto 6px;border:0;background:none;color:var(--sec);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:8px}
 .del.sure{color:#b3261e;text-decoration:none;background:#fbe4e2;border-radius:999px;padding:10px 18px}
 .mine{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sec);margin-bottom:4px}
@@ -305,7 +311,7 @@ main#main{padding-bottom:96px}
 <symbol id="i-sort" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/></symbol>
 <symbol id="i-filter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M7 12h10M10 17h4"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M7 7l10 10M17 7L7 17"/></symbol>
-<symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.8l2.8 5.8 6.4.8-4.7 4.4 1.2 6.4L12 17.1l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></symbol>
@@ -374,6 +380,8 @@ const PRICES=[[1,'€'],[2,'€€'],[3,'€€€'],[4,'€€€€']];
 let D=[],favs=new Set(store.get('rp-fav',[])),tests=store.get('rp-test',null),view='',cur=[];
 const S=Object.assign({q:'',t:'',fam:[],sort:'c',o:[],mode:'r',pr:[],vw:'list'},store.get('rp-state5',{}));S.q='';
 const APP=location.origin+location.pathname;
+try{const _sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){_sm.call(this);this.classList.remove('kbd');try{const a=document.activeElement;if(a&&a!==document.body&&this.contains(a))a.blur()}catch(e){}}}catch(e){}
+document.addEventListener('keydown',e=>{if(e.key==='Tab')document.querySelectorAll('dialog[open]').forEach(d=>d.classList.add('kbd'))});
 let SEL=null,lastInfo=null;
 /* horaires (heure de Paris, lundi = 0) */
 const DAYS=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
