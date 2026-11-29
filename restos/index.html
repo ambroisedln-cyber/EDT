@@ -281,6 +281,11 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .addhrs{background:var(--card);border-radius:14px;padding:10px 14px;font-size:14px;color:var(--sec);margin-top:12px;white-space:pre-line}
+.hrsin{display:grid;gap:6px;margin-top:6px}
+.hrsin label{display:grid;grid-template-columns:46px 1fr;align-items:center;gap:8px}
+.hrsin b{font-weight:600;color:var(--sec);font-size:14px}
+.hrsin input{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px}
+#aForm .lbl small,#addSheet .lbl small{font-weight:500;color:var(--sec);text-transform:none;letter-spacing:0}
 .restore{display:block;margin:18px auto 0;border:0;background:none;color:var(--acc);font-weight:700;font-size:14px}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:up .3s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
 </style>
@@ -306,6 +311,7 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M4 19.5l1.3-3.8A8 8 0 1 1 8.4 19z"/></symbol>
 <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
 <symbol id="i-spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></symbol>
 <symbol id="i-cake" viewBox="0 0 24 24"><path fill="currentColor" d="M5 11h14a2 2 0 0 1 2 2v7H3v-7a2 2 0 0 1 2-2zm1 2v2.2c1 0 1.5-.8 3-.8s2 .8 3 .8 1.5-.8 3-.8 2 .8 3 .8V13zM11 5.5c0-1 1-2.5 1-2.5s1 1.5 1 2.5a1 1 0 0 1-2 0zM11 8h2v3h-2z"/></symbol>
@@ -593,69 +599,112 @@ function removeEntry(o){
   rebuild();$('#dInfo').close();head();render();toast(o.n+' supprimé');
 }
 const HDAYS=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
-let draft=null,addKind='r',addBusy=null;
+let draft=null,addKind='r',addBusy=null,editCid=null;
+/* horaires saisis à la main : "12h-14h30, 19h-22h30", "12:00-14:30", "fermé", vide = inconnu */
+function parseDay(t){t=String(t||'').trim().toLowerCase();if(!t)return null;if(/^(ferm|clos|-$)/.test(t))return[];
+  if(/24\s*h\s*\/?\s*24|24\/24/.test(t))return[[0,1440]];
+  const out=[];for(const part of t.split(/[,;+]|\bet\b/)){const m=part.match(/(\d{1,2})\s*(?:h|:)?\s*(\d{2})?\s*(?:-|–|à|a)\s*(\d{1,2})\s*(?:h|:)?\s*(\d{2})?/);if(!m)continue;
+    let o=+m[1]*60+(+m[2]||0),c=+m[3]*60+(+m[4]||0);if(o>1440||c>1440)continue;if(c<=o)c+=1440;out.push([o,c])}
+  return out.length?out:undefined}
+const fmtDay=r=>r==null?'':!r.length?'fermé':r.map(x=>tm(x[0])+'-'+tc(x[1])).join(', ');
 function addForm(){
   const o=draft||{},sw=addKind==='s',F=sw?FAMS_S:FAMS_R;
   const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(l)}</option>`;
-  return `<label class="fld"><span>Nom</span><input id="aN" value="${esc(o.n||'')}"></label>
-  <div class="row2"><label class="fld"><span>${sw?'Ce qu\'on y trouve':'Cuisine'}</span><input id="aC" value="${esc(o.c||'')}" placeholder="${sw?'Pâtisserie, viennoiseries…':'Japonais, bistrot…'}"></label>
-  <label class="fld"><span>Catégorie</span><select id="aF">${F.map(f=>opt(f,f,o.fam===f)).join('')}</select></label></div>
-  <div class="row2">${sw?'':`<label class="fld"><span>Moment</span><select id="aT">${opt('A','Le soir',o.t!=='M')}${opt('M','Le midi',o.t==='M')}</select></label>`}
-  <label class="fld"><span>Prix</span><select id="aP">${opt('','Inconnu',!o.pr)}${PRICES.map(([v,l])=>opt(v,l,o.pr===v)).join('')}</select></label>${sw?'<span></span>':''}</div>
-  <label class="fld"><span>Adresse</span><input id="aA" value="${esc(o.a||'')}" placeholder="12 rue de…"></label>
-  <div class="row2"><label class="fld"><span>Arrondissement</span><select id="aZ">${ZONES.map(z=>opt(z,zfull(z),o.z===z)).join('')}</select></label>
+  const chip=(attr,v,l,on)=>`<button type="button" ${attr}="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
+  const H=Array.isArray(o.h)?o.h:[null,null,null,null,null,null,null];
+  return `<label class="fld"><span>Nom *</span><input id="aN" value="${esc(o.n||'')}" placeholder="Ex. Le Servan" autocomplete="off"></label>
+  <p class="lbl">Catégorie *<small> · sert aux filtres</small></p><div class="pick" id="aFam">${F.map(f=>chip('data-af',f,f,o.fam===f)).join('')}</div>
+  <label class="fld"><span>${sw?'Spécialité':'Type de cuisine'}</span><input id="aC" value="${esc(o.c||'')}" placeholder="${sw?'Ex. Viennoiseries, babka…':'Ex. Japonais (izakaya), bistrot…'}"></label>
+  ${sw?'':`<p class="lbl">Moment<small> · sert aux filtres</small></p><div class="pick" id="aT">${chip('data-at','A','Le soir, à table',o.t!=='M')}${chip('data-at','M','Le midi, sans chichi',o.t==='M')}</div>`}
+  <p class="lbl">Prix<small> · sert aux filtres</small></p><div class="pick" id="aP">${PRICES.map(([v,l])=>chip('data-ap',v,l,o.pr===v)).join('')}</div>
+  <label class="fld"><span>Adresse</span><input id="aA" value="${esc(o.a||'')}" placeholder="12 rue de Charonne" autocomplete="off"></label>
+  <div class="row2"><label class="fld"><span>Arrondissement</span><select id="aZ">${ZONES.map(z=>opt(z,zfull(z),(o.z||'11')===z)).join('')}</select></label>
   <label class="fld"><span>Ville (si banlieue)</span><input id="aV" value="${esc(o.city||'')}"></label></div>
+  <label class="fld"><span>Site web</span><input id="aU" inputmode="url" autocapitalize="off" value="${esc(o.u||'')}" placeholder="https://…"></label>
   <div class="row2"><label class="fld"><span>Note Google</span><input id="aR" inputmode="decimal" value="${o.r!=null?fmt(o.r):''}" placeholder="4,6"></label>
-  <label class="fld"><span>Nombre d'avis</span><input id="aK" inputmode="numeric" value="${o.k||''}"></label></div>
-  <label class="fld"><span>Site web</span><input id="aU" inputmode="url" value="${esc(o.u||'')}" placeholder="https://…"></label>
-  <label class="fld"><span>En une phrase</span><textarea id="aD" style="min-height:60px">${esc(o.d||'')}</textarea></label>
-  <label class="fld"><span>Pour la fiche</span><textarea id="aL">${esc(o.L||'')}</textarea></label>
-  ${o.h?`<div class="addhrs"><b>Horaires trouvés</b>\n${o.h.map((r,i)=>HDAYS[i]+' : '+hrsTxt(r)).join('\n')}</div>`:''}
-  <button type="button" class="shr main" id="aSave"><svg><use href="#i-plus"/></svg>Ajouter à ma liste</button>`;
+  <label class="fld"><span>Nombre d'avis</span><input id="aK" inputmode="numeric" value="${o.k||''}" placeholder="350"></label></div>
+  <p class="lbl">Guides et repères<small> · servent aux filtres</small></p><div class="pick" id="aG">${chip('data-ag','mich','Michelin',o.mich)}${chip('data-ag','bib','Bib Gourmand',o.bib)}${chip('data-ag','p','Pépite',o.p)}${chip('data-ag','tested','Déjà testé',o.tested)}</div>
+  <label class="fld"><span>Gault&amp;Millau (facultatif)</span><input id="aGM" value="${esc(o.gm||'')}" placeholder="Ex. 13/20"></label>
+  <p class="lbl">Horaires<small> · pour « Ouvert maintenant » et « Ouvert ce soir »</small></p>
+  <div class="hrsin">${DAYS.map((d,i)=>`<label><b>${d.charAt(0).toUpperCase()+d.slice(1,3)}.</b><input data-hd="${i}" value="${esc(fmtDay(H[i]))}" placeholder="12h-14h30, 19h-22h30" autocomplete="off"></label>`).join('')}</div>
+  <button type="button" class="lk" id="aCopy">Recopier le lundi sur toute la semaine</button>
+  <p class="addst" style="margin-top:0">Écris « fermé » pour un jour de fermeture, laisse vide si tu ne sais pas.</p>
+  <label class="fld"><span>En une phrase</span><textarea id="aD" style="min-height:60px" placeholder="Ce qu'on y mange, l'ambiance">${esc(o.d||'')}</textarea></label>
+  <label class="fld"><span>Pour la fiche (facultatif)</span><textarea id="aL" placeholder="Plats à goûter, réservation, infos pratiques">${esc(o.L||'')}</textarea></label>
+  <p class="addst" id="aSt2"></p>
+  <button type="button" class="shr main" id="aSave"><svg><use href="#i-${editCid?'check':'plus'}"/></svg>${editCid?'Enregistrer les modifications':'Ajouter à ma liste'}</button>`;
 }
-function openAdd(){
-  addKind=S.mode;draft=null;
+function wireForm(){
+  const F=$('#aForm');
+  const one=(sel,attr,key)=>F.querySelectorAll(sel).forEach(b=>b.onclick=()=>{keepDraft();const v=b.dataset[attr];draft[key]=key==='pr'?(draft.pr===+v?0:+v):v;showForm()});
+  one('[data-af]','af','fam');one('[data-at]','at','t');one('[data-ap]','ap','pr');
+  F.querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{keepDraft();const k=b.dataset.ag;draft[k]=!draft[k];showForm()});
+  $('#aCopy').onclick=()=>{const v=F.querySelector('[data-hd="0"]').value;F.querySelectorAll('[data-hd]').forEach(i=>i.value=v)};
+  $('#aSave').onclick=saveAdd;
+}
+function showForm(){const y=$('#dAdd').scrollTop;$('#aForm').innerHTML=addForm();wireForm();$('#dAdd').scrollTop=y}
+function openAdd(edit){
+  editCid=edit&&edit._c?edit.cid:null;
+  addKind=edit?(edit.sw?'s':'r'):S.mode;
+  draft=edit?Object.assign({},edit,{tested:tests.has(id(edit))}):{z:view&&view!=='Banlieue'?view:'11',t:'A'};
+  if(!draft.fam)draft.fam=(addKind==='s'?FAMS_S:FAMS_R)[0];
   const hid=store.get('rp-hidden',[]).length;
-  $('#addSheet').innerHTML=`<div class="sh-h"><button type="button" class="bk" id="abk" aria-label="Retour"><svg><use href="#i-back"/></svg></button><h3 class="serif">Ajouter</h3></div>
-  <div class="pick" id="aKind" style="justify-content:center"><button type="button" data-k="r">Restaurant</button><button type="button" data-k="s">Sucré</button></div>
-  <label class="fld"><span>Nom de l'adresse</span><input id="aQ" placeholder="Ex. Le Servan" autocomplete="off" enterkeyhint="search"></label>
-  <label class="fld"><span>Quartier ou ville (facultatif)</span><input id="aH" placeholder="Ex. 11e, Vincennes…" autocomplete="off"></label>
-  ${AI?'<button type="button" class="shr main" id="aGo"><svg><use href="#i-spark"/></svg>Remplir automatiquement</button>':''}
-  <button type="button" class="shr${AI?'':' main'}" id="aMan">${AI?'Remplir à la main':'Continuer'}</button>
-  ${uid?'':'<p class="addst">Tes ajouts restent sur ce téléphone. <button type="button" class="lk" style="display:inline;margin:0;padding:0" id="aAcc">Crée ta liste perso</button> pour les retrouver partout.</p>'}
+  $('#addSheet').innerHTML=`<div class="sh-h"><button type="button" class="bk" id="abk" aria-label="Retour"><svg><use href="#i-back"/></svg></button><h3 class="serif">${editCid?'Modifier':'Ajouter'}</h3></div>
+  ${editCid?'':'<div class="pick" id="aKind" style="justify-content:center"><button type="button" data-k="r">Restaurant</button><button type="button" data-k="s">Sucré</button></div>'}
+  ${uid?'':'<p class="addst">Tes ajouts restent sur ce téléphone. <button type="button" class="lk" style="display:inline;margin:0;padding:0" id="aAcc">Connecte-toi</button> pour les retrouver partout.</p>'}
   <p class="addst" id="aSt"></p>
   <div id="aForm"></div>
-  ${hid?`<button type="button" class="restore" id="aRes">Rétablir ${plural(hid)} supprimée${hid>1?'s':''}</button>`:''}`;
-  const kb=()=>$('#aKind').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===addKind));kb();
-  $('#aKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;addKind=b.dataset.k;kb();if($('#aForm').innerHTML){keepDraft();showForm()}};
+  ${hid&&!editCid?`<button type="button" class="restore" id="aRes">Rétablir ${plural(hid)} supprimée${hid>1?'s':''}</button>`:''}`;
+  if($('#aKind')){const kb=()=>$('#aKind').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===addKind));kb();
+    $('#aKind').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.k===addKind)return;keepDraft();addKind=b.dataset.k;const F=addKind==='s'?FAMS_S:FAMS_R;if(!F.includes(draft.fam))draft.fam=F[0];kb();showForm()}}
   $('#abk').onclick=()=>$('#dAdd').close();
-  if($('#aGo'))$('#aGo').onclick=autoFill;
   if($('#aAcc'))$('#aAcc').onclick=()=>{$('#dAdd').close();openAcct()};
-  $('#aQ').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();AI?autoFill():$('#aMan').click()}};
-  $('#aMan').onclick=()=>{draft={n:$('#aQ').value.trim(),z:/^\d{1,2}/.test($('#aH').value)?String(parseInt($('#aH').value)):'11'};st('');showForm()};
   if($('#aRes'))$('#aRes').onclick=()=>{store.set('rp-hidden',[]);rebuild();touch();head();render();$('#dAdd').close();toast('Adresses rétablies')};
+  showForm();
+  if($('#dInfo').open)$('#dInfo').close();
   $('#dAdd').showModal();$('#dAdd').scrollTop=0;
 }
-const st=(t,err,spin)=>{const e=$('#aSt');e.className='addst'+(err?' err':'');e.innerHTML=(spin?'<span class="spin"></span>':'')+esc(t)};
-function showForm(){$('#aForm').innerHTML=addForm();$('#aSave').onclick=saveAdd}
-function keepDraft(){if(!$('#aN'))return;const v=k=>($(k)||{}).value;
-  draft=Object.assign(draft||{},{n:v('#aN').trim(),c:v('#aC').trim(),fam:v('#aF'),t:v('#aT')||'A',pr:+v('#aP')||0,a:v('#aA').trim(),z:v('#aZ'),city:v('#aV').trim(),
-    r:parseFloat(String(v('#aR')).replace(',','.'))||null,k:parseInt(String(v('#aK')).replace(/\D/g,''))||0,u:v('#aU').trim(),d:v('#aD').trim(),L:v('#aL').trim()})}
-function saveAdd(){
+const st=(t,err,spin)=>{const e=$('#aSt2')||$('#aSt');if(!e)return;e.className='addst'+(err?' err':'');e.innerHTML=(spin?'<span class="spin"></span>':'')+esc(t)};
+function keepDraft(){if(!$('#aN'))return;const v=k=>($(k)||{}).value||'';
+  const h=[...document.querySelectorAll('#aForm [data-hd]')].map(i=>parseDay(i.value));
+  draft=Object.assign(draft||{},{n:v('#aN').trim(),c:v('#aC').trim(),a:v('#aA').trim(),z:v('#aZ'),city:v('#aV').trim(),gm:v('#aGM').trim(),
+    r:parseFloat(v('#aR').replace(',','.'))||null,k:parseInt(v('#aK').replace(/\D/g,''))||0,u:v('#aU').trim(),d:v('#aD').trim(),L:v('#aL').trim(),
+    _hraw:h,h:h.every(x=>x==null||x===undefined)?null:h.map(x=>x===undefined?null:x)})}
+async function geocode(q){
+  try{const c=new AbortController();const t=setTimeout(()=>c.abort(),6000);
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=fr&addressdetails=1&q='+encodeURIComponent(q),{signal:c.signal,headers:{'Accept-Language':'fr'}});clearTimeout(t);
+    const j=await r.json();if(!j||!j[0])return null;const la=+j[0].lat,ln=+j[0].lon;if(!(la>48.5&&la<49.2&&ln>1.8&&ln<2.9))return null;
+    return{lat:la,lng:ln,pc:(j[0].address||{}).postcode||''}}catch(e){return null}}
+async function saveAdd(){
   keepDraft();const o=draft,sw=addKind==='s';
   if(!o.n){st('Il manque le nom.',true);$('#aN').focus();return}
+  if(draft._hraw&&draft._hraw.some(x=>x===undefined)){st('Un horaire n\'est pas compris. Écris par exemple « 12h-14h30, 19h-22h30 » ou « fermé ».',true);return}
+  if(o.r!=null&&!(o.r>=0&&o.r<=5)){st('La note Google doit être entre 0 et 5.',true);$('#aR').focus();return}
   if(o.u&&!/^https:\/\//.test(o.u))o.u=/^http:\/\//.test(o.u)?o.u.replace('http:','https:'):'https://'+o.u.replace(/^\/+/,'');
-  if(store.get('rp-custom',[]).length>=300){st('Tu as atteint 300 adresses ajoutées : supprimes-en avant d\'en ajouter.',true);return}
-  const cus=store.get('rp-custom',[]),cid=cus.reduce((m,x)=>Math.max(m,x.cid),0)+1;
+  const cus=store.get('rp-custom',[]);
+  if(!editCid&&cus.length>=300){st('Tu as atteint 300 adresses ajoutées : supprimes-en avant d\'en ajouter.',true);return}
   const cp=o.z==='Banlieue'?'':(o.z==='1'?'75001':'750'+String(o.z).padStart(2,'0'));
-  const ctr=(ARRC[o.z]||ARRC['11']);
-  const rec={cid,n:o.n,u:o.u||'',c:o.c||(sw?o.fam:o.fam),fam:o.fam,a:o.a||'',q:o.a?(o.a+', '+(o.z==='Banlieue'?(o.city||''):cp+' Paris')):o.n+' Paris',
-    r:o.r,k:o.k||0,g:'',d:o.d||'',note:'',t:sw?'S':o.t,z:o.z,city:o.z==='Banlieue'?o.city:'',p:false,tested:false,few:!!(o.k&&o.k<50),limite:false,bib:false,mich:false,gm:'',
-    pr:o.pr||0,L:o.L||o.d||'',lat:o.lat!=null?o.lat:ctr[1],lng:o.lng!=null?o.lng:ctr[0],h:o.h||null};
+  const q=o.a?(o.a+', '+(o.z==='Banlieue'?(o.city||''):cp+' Paris')):o.n+', '+(o.z==='Banlieue'?(o.city||'Paris'):cp+' Paris');
+  $('#aSave').disabled=true;st('Je place l\'adresse sur la carte…',false,true);
+  let pos=null;const prev=editCid?cus.find(x=>x.cid===editCid):null;
+  if(prev&&prev.q===q&&prev.lat!=null)pos={lat:prev.lat,lng:prev.lng};else if(o.a)pos=await geocode(q);
+  if(!pos&&o.a)pos=await geocode(o.n+' '+q);
+  const ctr=ARRC[o.z]||ARRC['11'];
+  const cid=editCid||cus.reduce((m,x)=>Math.max(m,x.cid),0)+1;
+  const F=sw?FAMS_S:FAMS_R;
+  const rec={cid,n:o.n,u:o.u||'',c:o.c||o.fam,fam:F.includes(o.fam)?o.fam:F[0],a:o.a||'',q,
+    r:o.r,k:o.k||0,g:[o.mich&&!o.bib?'Michelin (sélection)':'',o.bib?'Bib Gourmand':'',o.gm?'G&M '+o.gm:''].filter(Boolean).join(' · '),d:o.d||'',note:'',t:sw?'S':(o.t==='M'?'M':'A'),z:o.z,city:o.z==='Banlieue'?o.city:'',
+    p:!!o.p,tested:false,few:!!(o.k&&o.k<50),limite:false,bib:!!o.bib,mich:!!(o.mich||o.bib),gm:o.gm||'',
+    pr:o.pr||0,L:o.L||o.d||'',lat:pos?pos.lat:ctr[1],lng:pos?pos.lng:ctr[0],approx:!pos,h:o.h||null};
   if(sw)rec.sw=true;
-  cus.push(rec);store.set('rp-custom',cus);rebuild();touch();
+  const oldId=prev?id(prev):null;
+  const list=editCid?cus.map(x=>x.cid===editCid?rec:x):[...cus,rec];
+  store.set('rp-custom',list);
+  if(oldId&&oldId!==id(rec)){if(favs.has(oldId)){favs.delete(oldId);favs.add(id(rec))}tests.delete(oldId)}
+  o.tested?tests.add(id(rec)):tests.delete(id(rec));
+  rebuild();touch();
   if((S.mode==='s')!==sw)setMode(sw?'s':'r');else{head();render()}
-  $('#dAdd').close();toast(rec.n+' ajouté');
+  $('#dAdd').close();toast(rec.n+(editCid?' modifié':' ajouté')+(pos?'':' · position approximative'));
   const nw=byI(1000+cid);if(nw)setTimeout(()=>openInfo(nw),250);
 }
 const ARRC={'Banlieue':[2.35,48.86]};
@@ -715,7 +764,7 @@ ${sw?'':'- "t": "A" si c\'est surtout une table du soir (vrai repas assis), "M" 
     if(!$('#aN')){draft={n:name,z:'11'};showForm()}
   }finally{addBusy=false;$('#aGo').disabled=false}
 }
-$('#fab').onclick=openAdd;
+$('#fab').onclick=()=>openAdd();
 
 /* ---------- comptes (Supabase) : chaque personne a sa propre liste ---------- */
 const AI=false;
@@ -739,7 +788,7 @@ const num=(v,lo,hi)=>Number.isFinite(+v)&&v!==null&&v!==''&&+v>=lo&&+v<=hi?+v:nu
 function cleanCustom(a){if(!Array.isArray(a))return[];const seen=new Set();return a.filter(o=>o&&typeof o==='object'&&Number.isInteger(o.cid)&&o.cid>0&&!seen.has(o.cid)&&seen.add(o.cid)).slice(0,300).map(o=>{
   const sw=!!o.sw,F=sw?FAMS_S:FAMS_R,h=Array.isArray(o.h)&&o.h.length===7&&o.h.every(d=>d===null||(Array.isArray(d)&&d.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>Number.isFinite(x)&&x>=0&&x<=2880))))?o.h:null;
   const r={cid:o.cid,n:txt(o.n,80)||'Sans nom',u:/^https:\/\/[^\s"'<>]+$/.test(o.u||'')?txt(o.u,300):'',c:txt(o.c,60),fam:F.includes(o.fam)?o.fam:F[0],a:txt(o.a,120),q:txt(o.q,200),
-    r:num(o.r,0,5),k:num(o.k,0,1e7)||0,g:'',d:txt(o.d,300),note:'',t:sw?'S':(o.t==='M'?'M':'A'),z:ZONES.includes(o.z)?o.z:'Banlieue',city:txt(o.city,60),p:false,tested:false,few:!!o.few,limite:false,bib:false,mich:false,gm:'',
+    r:num(o.r,0,5),k:num(o.k,0,1e7)||0,g:txt(o.g,120),d:txt(o.d,300),note:'',t:sw?'S':(o.t==='M'?'M':'A'),z:ZONES.includes(o.z)?o.z:'Banlieue',city:txt(o.city,60),p:!!o.p,tested:false,few:!!o.few,limite:false,bib:!!o.bib,mich:!!o.mich,gm:txt(o.gm,20),approx:!!o.approx,
     pr:[1,2,3,4].includes(o.pr)?o.pr:0,L:txt(o.L,1200),lat:num(o.lat,48,50),lng:num(o.lng,1.5,3.2),h};
   if(r.lat==null||r.lng==null){r.lat=null;r.lng=null}
   if(sw)r.sw=true;return r})}
@@ -918,20 +967,22 @@ function openInfo(o){
     </div>
     <div class="long">${longTxt}</div>
     <div class="facts">
-      <div><span>Adresse</span>${esc(o.a)}${o.z!=='Banlieue'?', '+esc(zl(o.z)):''}</div>
-      ${o.h?`<div class="hrs"><span>Horaires</span>${DAYS.map((d,i)=>`<p class="${i===nd?'today':''}"><b>${d.charAt(0).toUpperCase()+d.slice(1)}${i===nd?' · aujourd\'hui':''}</b><i>${hrsTxt(o.h[i])}</i></p>`).join('')}<small>D'après Google, à vérifier avant d'y aller.</small></div>`:''}
+      <div><span>Adresse</span>${esc(o.a||'Non renseignée')}${o.z!=='Banlieue'?', '+esc(zl(o.z)):''}${o.approx?'<small>Position approximative sur la carte : complète l\'adresse pour la placer précisément.</small>':''}</div>
+      ${o.h?`<div class="hrs"><span>Horaires</span>${DAYS.map((d,i)=>`<p class="${i===nd?'today':''}"><b>${d.charAt(0).toUpperCase()+d.slice(1)}${i===nd?' · aujourd\'hui':''}</b><i>${hrsTxt(o.h[i])}</i></p>`).join('')}<small>${o._c?'Horaires que tu as saisis.':'D\'après Google, à vérifier avant d\'y aller.'}</small></div>`:''}
       <div><span>Prix</span>${o.pr?euro(o.pr)+' · '+['','petit budget','prix moyen','plutôt cher','haut de gamme'][o.pr]:'Pas de tranche connue'}${o.price?' · indiqué : '+esc(o.price):''}</div>
       <div><span>Note Google</span>${o.r==null?'Non trouvée':fmt(o.r)+' sur 5'}${o.k?' · '+o.k.toLocaleString('fr-FR')+' avis':''}${o.few?' · peu d\'avis':''}</div>
       ${g.length?`<div><span>Guides</span>${esc(o.g)}</div>`:''}
       ${o.note?`<div><span>À savoir</span>${esc(o.note.charAt(0).toUpperCase()+o.note.slice(1))}</div>`:''}
       ${o.p?`<div><span>Repérage</span>${o.sw?'Adresse peu connue et très bien notée, ajoutée en plus de ta liste.':'Petite salle un peu confidentielle, proposée en plus de ta liste.'}</div>`:''}
     </div>
+    ${o._c?'<button type="button" class="shr" id="be" style="margin-top:18px"><svg><use href="#i-edit"/></svg>Modifier cette adresse</button>':''}
     <button type="button" class="del" id="bd">Supprimer de ma liste</button>
   </div>`;
   $('#ic').addEventListener('click',e=>{e.stopPropagation();$('#dInfo').close()});
   $('#bf').onclick=()=>{f?favs.delete(id(o)):favs.add(id(o));touch();render();openInfo(o)};
   $('#bt').onclick=()=>{t?tests.delete(id(o)):tests.add(id(o));touch();render();openInfo(o)};
   $('#bs').onclick=()=>shareOne(o);
+  if($('#be'))$('#be').onclick=()=>openAdd(o);
   $('#bd').onclick=e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Appuie encore pour supprimer';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('sure');b.textContent='Supprimer de ma liste'},3500);return}
     removeEntry(o)};
   if(!$('#dInfo').open){$('#dInfo').showModal();$('#dInfo').scrollTop=0}
