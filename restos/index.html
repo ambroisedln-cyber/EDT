@@ -214,6 +214,9 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 .mapw{position:relative;margin-top:6px;border-radius:24px;overflow:hidden;background:var(--soft);height:min(62vh,120vw,600px)}
 #lmap{width:100%;height:100%;background:var(--soft);z-index:0}
 .mapw{isolation:isolate}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .mapw .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}}
+:root[data-theme=dark] .mapw .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+.mapw .leaflet-tile-pane{filter:saturate(.55)}
 .mapw .leaflet-control-zoom a{width:40px;height:40px;line-height:40px;font-size:20px;color:var(--ink);background:var(--card)}
 .mapw .leaflet-bar{border:0;border-radius:14px;overflow:hidden;box-shadow:0 3px 10px rgba(60,30,50,.12)}
 .mapw .leaflet-control-attribution{font-size:10px}
@@ -513,7 +516,7 @@ function mapInit(list,z){
   mapKill();
   LM=L.map(el,{zoomControl:true,attributionControl:true,tap:true,minZoom:10,maxZoom:19,zoomSnap:.5});
   LM.zoomControl.setPosition('topright');
-  addTiles(LM,+(store.get('rp-tiles',0))||0);
+  addTiles(LM,+(store.get('rp-tiles2',0))||0);
   let zb=null;
   for(const a of ARR){
     const rings=a.r.map(r=>r.map(([g,t])=>[t,g]));const on=a.z===z;
@@ -534,11 +537,12 @@ function mapInit(list,z){
   MAP={bb};
   mapFit();
   setTimeout(()=>{if(LM){LM.invalidateSize();mapFit()}},60);
+  setTimeout(()=>{if(LM){LM.invalidateSize();mapFit()}},400);
+  try{let w0=el.clientWidth,h0=el.clientHeight;const ro=new ResizeObserver(()=>{if(!LM||!document.contains(el)){ro.disconnect();return}if(el.clientWidth!==w0||el.clientHeight!==h0){w0=el.clientWidth;h0=el.clientHeight;LM.invalidateSize();mapFit()}});ro.observe(el)}catch(e){}
 }
 /* fonds de plan : si l'un ne répond pas, on passe automatiquement au suivant */
 const OSMA='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const TILES=[
-  ()=>['https://{s}.basemaps.cartocdn.com/'+(dark()?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:OSMA+' © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}],
   ()=>['https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSMA}],
   ()=>['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — '+OSMA}]
 ];
@@ -546,8 +550,8 @@ function addTiles(map,i){
   if(i>=TILES.length)i=0;
   const [url,opt]=TILES[i]();let ok=0,bad=0,switched=false;
   const layer=L.tileLayer(url,opt).addTo(map);
-  layer.on('tileload',()=>{ok++;if(ok===1)store.set('rp-tiles',i)});
-  layer.on('tileerror',()=>{bad++;if(!ok&&bad>=3&&!switched&&LM===map){switched=true;map.removeLayer(layer);if(i+1<TILES.length)addTiles(map,i+1);else{store.set('rp-tiles',0);const n=document.createElement('p');n.className='maptip';n.style.cssText='position:absolute;left:0;right:0;top:8px;z-index:500;margin:0';n.textContent='Fond de plan indisponible pour le moment';map.getContainer().appendChild(n)}}});
+  layer.on('tileload',()=>{ok++;if(ok===1)store.set('rp-tiles2',i)});
+  layer.on('tileerror',()=>{bad++;if(!ok&&bad>=3&&!switched&&LM===map){switched=true;map.removeLayer(layer);if(i+1<TILES.length)addTiles(map,i+1);else{store.set('rp-tiles2',0);const n=document.createElement('p');n.className='maptip';n.style.cssText='position:absolute;left:0;right:0;top:8px;z-index:500;margin:0';n.textContent='Fond de plan indisponible pour le moment';map.getContainer().appendChild(n)}}});
 }
 function mapFit(){if(LM&&MAP)LM.fitBounds(MAP.bb,{padding:[18,18],maxZoom:16})}
 function mapZoom(f){if(LM)f<1?LM.zoomIn():LM.zoomOut()}
