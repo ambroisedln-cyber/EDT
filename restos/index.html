@@ -314,7 +314,7 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
   <h1 class="serif" id="title"></h1>
   <p class="sub" id="sub">Chargement…</p>
   <div class="legend" id="legend"></div>
-  <div class="acctw"><button type="button" class="acctb" id="acct"><svg><use href="#i-user"/></svg><span id="acctT">Créer ma liste perso</span></button></div>
+  <div class="acctw"><button type="button" class="acctb" id="acct"><svg><use href="#i-user"/></svg><span id="acctT">Se connecter · créer un compte</span></button></div>
 </div></header>
 <dialog id="dAcct" aria-label="Mon compte"><div class="grab"></div><div class="sheet" id="acctSheet"></div></dialog>
 
@@ -702,6 +702,7 @@ const AI=false;
 const SB_URL="https://rbofulzwbhrnlgbjqasn.supabase.co",SB_KEY="sb_publishable_xxOalgbQ9LqsXMYpST_Xaw_HEemlkQt";
 const OWNER="713e8ada-5ec6-47e2-b9e6-e256983fbf11";
 let sb=null;try{sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:"restos-auth",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}catch(e){}
+const RECOVERY=/type=recovery/.test(location.hash)||/type=recovery/.test(location.search);
 let uid=null,umail='',syncOn=false,wTimer=null,wChain=Promise.resolve(),loaded=false;
 const TO=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms||10000))]);
 const snapState=()=>({favs:[...favs],tests:[...tests],custom:store.get('rp-custom',[]),hidden:store.get('rp-hidden',[])});
@@ -714,7 +715,7 @@ function applyState(d){
   store.set('rp-custom',Array.isArray(d.custom)?d.custom:[]);store.set('rp-hidden',Array.isArray(d.hidden)?d.hidden:[]);
   save();rebuild();if(D.length){head();render();if($('#dInfo').open&&lastInfo){const o=D.find(x=>id(x)===id(lastInfo));o?openInfo(o):$('#dInfo').close()}}
 }
-function acctBtn(){const b=$('#acct');b.classList.toggle('on',!!uid);$('#acctT').textContent=uid?'Ma liste perso · '+umail:'Créer ma liste perso'}
+function acctBtn(){const b=$('#acct');b.classList.toggle('on',!!uid);$('#acctT').textContent=uid?'Ma liste perso · '+umail:'Se connecter · créer un compte'}
 async function loadRemote(){
   try{
     const r=await TO(sb.from('restos_state').select('data').eq('user_id',uid).maybeSingle());
@@ -738,19 +739,23 @@ async function useSession(session){
   if(store.get('rp-owner','')&&store.get('rp-owner','')!==u.id){applyState({})}
   uid=u.id;umail=u.email||'';acctBtn();await loadRemote();
 }
+let ready=false,pendSes=null,recShown=false;
+const showRec=()=>{if(!recShown){recShown=true;try{history.replaceState(null,'',location.pathname)}catch(e){}openAcct('newpass')}};
+if(sb)sb.auth.onAuthStateChange((ev,session)=>{
+  if(ev==='PASSWORD_RECOVERY'){pendSes=session;if(ready){useSession(session);showRec()}return}
+  if(ev==='SIGNED_OUT'){uid=null;umail='';loaded=false;acctBtn();return}
+  if(session){if(ready)setTimeout(()=>useSession(session),0);else pendSes=session}
+});
 async function initSync(){
   if(!sb)return;
-  sb.auth.onAuthStateChange((ev,session)=>{
-    if(ev==='PASSWORD_RECOVERY'){openAcct('newpass');return}
-    if(ev==='SIGNED_OUT'){uid=null;umail='';loaded=false;acctBtn();return}
-    if(session)setTimeout(()=>useSession(session),0);
-  });
-  try{const r=await TO(sb.auth.getSession(),6000);if(r&&r.data&&r.data.session)await useSession(r.data.session)}catch(e){}
+  ready=true;
+  if(pendSes)await useSession(pendSes);
+  try{const r=await TO(sb.auth.getSession(),6000);if(r&&r.data&&r.data.session){await useSession(r.data.session);if(RECOVERY)showRec()}}catch(e){}
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&uid&&loaded&&!store.get('rp-dirty',false))loadRemote()});
 }
 let aMode='in';
 function openAcct(mode){
-  aMode=mode||(uid?'me':'up');const A=$('#acctSheet');
+  aMode=mode||(uid?'me':'in');const A=$('#acctSheet');
   if(aMode==='me'){
     A.innerHTML=`<div class="sh-h"><button type="button" class="bk" id="acbk" aria-label="Retour"><svg><use href="#i-back"/></svg></button><h3 class="serif">Ma liste perso</h3></div>
     <div class="ainfo">Connecté avec <b>${esc(umail)}</b>.<br>Tes favoris, tes adresses testées, celles que tu ajoutes ou supprimes sont enregistrés sur ton compte, et sur aucun autre. La liste des autres personnes qui ont le lien ne change pas.</div>
@@ -762,7 +767,7 @@ function openAcct(mode){
     $('#wipeB').onclick=()=>{$('#wipe').innerHTML=`<div class="ainfo">Effacer tes favoris, tes testés, tes ajouts et tes suppressions ? C'est définitif.</div><button type="button" class="shr main" id="wipeY" style="background:#b3261e">Tout effacer</button><button type="button" class="shr" id="wipeN">Annuler</button>`;
       $('#wipeN').onclick=()=>openAcct('me');$('#wipeY').onclick=()=>{applyState({});queueWrite();$('#dAcct').close();toast('Ta liste repart de zéro')}};
   }else{
-    const T={in:['Se connecter','Retrouve ta liste perso sur tous tes appareils.','Pas encore de compte ? En créer un'],up:['Créer mon compte','Crée ton compte avec ton e-mail : tu pourras ajouter, supprimer et cocher tes adresses sans toucher à la liste des autres.','J\'ai déjà un compte'],reset:['Envoyer le lien','Indique ton e-mail : tu recevras un lien pour choisir un nouveau mot de passe.','Retour à la connexion'],newpass:['Enregistrer','Choisis ton nouveau mot de passe.','']}[aMode];
+    const T={in:['Se connecter','Connecte-toi avec ton compte habituel pour retrouver ta liste perso sur tous tes appareils.','Pas encore de compte ? En créer un'],up:['Créer mon compte','Crée ton compte avec ton e-mail : tu pourras ajouter, supprimer et cocher tes adresses sans toucher à la liste des autres.','J\'ai déjà un compte'],reset:['Envoyer le lien','Indique ton e-mail : tu recevras un lien pour choisir un nouveau mot de passe.','Retour à la connexion'],newpass:['Enregistrer','Choisis ton nouveau mot de passe.','']}[aMode];
     A.innerHTML=`<div class="sh-h"><button type="button" class="bk" id="acbk" aria-label="Retour"><svg><use href="#i-back"/></svg></button><h3 class="serif">${aMode==='up'?'Ma liste perso':aMode==='in'?'Connexion':'Mot de passe'}</h3></div>
     <form id="aForm2" novalidate>
     <p class="ainfo" style="margin-top:4px">${T[1]}</p>
