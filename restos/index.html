@@ -487,7 +487,7 @@ function head(){
   document.body.classList.toggle('sw',m==='s');
   document.querySelectorAll('.mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   $('#title').innerHTML=m==='s'?'Mes adresses <em>sucrées</em>':'Mes tables <em>à Paris</em>';
-  $('#sub').textContent=m==='s'?`${all.filter(o=>!o.p).length} pâtisseries, boulangeries et salons de thé, et ${all.filter(o=>o.p).length} pépites`:`${all.filter(o=>!o.p).length} restaurants notés plus de 4,2, sans étoilés, et ${all.filter(o=>o.p).length} pépites`;
+  $('#sub').textContent=m==='s'?`${all.length} pâtisseries, boulangeries et salons de thé`:`${all.length} restaurants notés plus de 4,2, sans étoilés`;
   $('#legend').innerHTML=m==='s'?'<span class="lg x"><i></i>Sucré</span>':'<span class="lg s"><i></i>Le soir, à table</span><span class="lg m"><i></i>Le midi, sans chichi</span>';
   $('#q').placeholder=m==='s'?'Une adresse, une douceur, une rue…':'Un nom, une cuisine, une rue…';
 }
