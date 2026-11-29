@@ -273,6 +273,8 @@ main#main{padding-bottom:96px}
 .stars button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
 .avis .fld textarea{min-height:70px}
 .mk .dist{background:var(--accT);color:var(--accI)}.mk .mynote{background:var(--acc);color:#fff}
+.card .city{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--acc);margin:2px 0 3px;letter-spacing:.01em}
+.card .city svg{width:13px;height:13px}
 /* compte */
 .pw{position:relative;display:block}.pw input{padding-right:52px!important}
 .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;color:var(--sec);display:grid;place-items:center;border-radius:10px}
@@ -433,6 +435,15 @@ function locate(after){
     e=>{toast(e.code===1?'Autorise la localisation pour Safari dans Réglages':'Position introuvable, réessaie');if(S.sort==='d'){S.sort='c';save();render()}},
     {enableHighAccuracy:true,timeout:12000,maximumAge:60000});
 }
+const DEPTS=[['92','Hauts-de-Seine (92)'],['93','Seine-Saint-Denis (93)'],['94','Val-de-Marne (94)'],['78','Yvelines (78)'],['91','Essonne (91)'],['95',"Val-d'Oise (95)"],['77','Seine-et-Marne (77)'],['?','Autres villes']];
+const CITY_DEPT={boulogne:'92',neuilly:'92',suresnes:'92',levallois:'92',asnieres:'92',montrouge:'92',rueil:'92',puteaux:'92',courbevoie:'92',issy:'92',clichy:'92','saint-cloud':'92',sevres:'92',meudon:'92',vanves:'92',malakoff:'92',chatillon:'92',clamart:'92',nanterre:'92',colombes:'92',garches:'92',vaucresson:'92',sceaux:'92',antony:'92',chaville:'92','ville-d':'92',
+  montreuil:'93',pantin:'93','saint-ouen':'93','saint-denis':'93',bagnolet:'93',aubervilliers:'93','les lilas':'93',romainville:'93',
+  vincennes:'94',charenton:'94','saint-mande':'94',ivry:'94',nogent:'94','saint-maur':'94',vitry:'94','kremlin':'94',gentilly:'94',joinville:'94',arcueil:'94',
+  versailles:'78','saint-germain':'78','vesinet':'78',chatou:'78',croissy:'78','maisons-laffitte':'78','chesnay':'78',marly:'78',mareil:'78',cernay:'78',
+  'saint-vrain':'91',massy:'91',palaiseau:'91',enghien:'95',fontainebleau:'77'};
+const nrm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function deptOf(o){const m=String(o.q||'').match(/\b(9[1-5]|7[78])\d{3}\b/);if(m)return m[1];const c=nrm(o.city||o.q);for(const k in CITY_DEPT)if(c.includes(k))return CITY_DEPT[k];return'?'}
+const cityName=o=>{const c=(o.city||'').trim();if(c)return c;const m=String(o.q||'').match(/\b\d{5}\s+([^,]+)$/);return m?m[1].trim():'Banlieue'};
 const cmp={c:(a,b)=>FAMS.indexOf(a.fam)-FAMS.indexOf(b.fam)||a.c.localeCompare(b.c,'fr')||a.n.localeCompare(b.n,'fr'),
   r:(a,b)=>(b.r-a.r)||((b.k||0)-(a.k||0)),m:(a,b)=>((myNote(b)||0)-(myNote(a)||0))||(b.r-a.r),d:(a,b)=>(dist(a)-dist(b)),p:(a,b)=>((a.pr||9)-(b.pr||9))||(b.r-a.r),n:(a,b)=>a.n.localeCompare(b.n,'fr')};
 
@@ -470,13 +481,15 @@ function chips(){
 }
 function cardHTML(o,i,showZone){
   const f=favs.has(id(o)),t=tests.has(id(o)),g=guide(o);
-  const line=[o.c,showZone?where(o):'',showZone&&!o.sw?(o.t==='M'?'midi':'soir'):''].filter(Boolean).map(esc).join(' · ');
+  const ban=o.z==='Banlieue'?cityName(o):'';
+  const line=[o.c,showZone&&showZone!=='ville'&&!ban?where(o):'',showZone&&!o.sw?(o.t==='M'?'midi':'soir'):''].filter(Boolean).map(esc).join(' · ');
   const st=status(o);
   const mn=myNote(o),dd=S.sort==='d'&&HERE?fmtDist(dist(o)):'';
   const mk=[dd?`<span class="dist">${dd}</span>`:'',mn?`<span class="mynote">Ma note ${mn}/10</span>`:'',st?`<span class="op${st.on?' on':''}">${esc(st.t)}</span>`:'',...g.map(x=>`<span class="g">${esc(x)}</span>`),o.p?'<span class="p">Pépite</span>':'',t?'<span>Testé</span>':'',o.few?'<span>Peu d\'avis</span>':''].join('');
   return `<li class="card k-${kind(o)}" tabindex="0" data-i="${i}">
     <div class="t">${esc(o.n)}${f?'<svg aria-label="Favori"><use href="#i-heart"/></svg>':''}</div>
     <div class="rt"><svg><use href="#i-star"/></svg>${fmt(o.r)}</div>
+    ${ban?`<div class="city"><svg><use href="#i-pin"/></svg>${esc(ban)}</div>`:''}
     <div class="s">${line}${o.pr?` · <b>${euro(o.pr)}</b>`:''}</div>
     <div class="d">${esc(o.d)}</div>
     ${mk?`<div class="mk">${mk}</div>`:''}
@@ -534,6 +547,13 @@ function render(){
   let h=`<div class="zhead"><h2 class="serif">${esc(zfull(view))}</h2><p>${plural(cur.length)}</p></div>`;
   if(mapOn&&cur.length){$('#main').innerHTML=h+mapHTML(cur);mapInit(cur,view);return}
   if(!cur.length)h+=`<div class="empty"><b>Rien ici avec ces filtres</b><button class="link" id="reset">Effacer les filtres</button></div>`;
+  if(view==='Banlieue'){
+    for(const [dc,dl] of DEPTS){
+      const part=cur.filter(o=>deptOf(o)===dc);if(!part.length)continue;
+      h+=`<div class="sec ${S.mode==='s'?'x':'s'}"><span class="pill"><svg><use href="#i-pin"/></svg>${esc(dl)}</span><small>${part.length}</small></div><ul>${part.map(o=>cardHTML(o,cur.indexOf(o),'ville')).join('')}</ul>`;
+    }
+    h+=shareBtn(cur,'Partager ces adresses');$('#main').innerHTML=h;return;
+  }
   const groups=S.mode==='s'?FAMS_S.map(f=>[f,f,'x','i-cake']):[['A','Le soir · à table','s','i-moon'],['M','Le midi · sans chichi','m','i-sun']];
   for(const [t,l,k,ic] of groups){
     const part=cur.filter(o=>S.mode==='s'?o.fam===t:o.t===t);if(!part.length)continue;
