@@ -8,6 +8,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mes tables">
+<link rel="stylesheet" href="leaflet.css">
+<script src="leaflet.js"></script>
 <script src="supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -207,15 +209,20 @@ dialog::backdrop{background:rgba(30,15,28,.38)}
 /* carte */
 .tools{grid-template-columns:1fr 1fr 1fr}
 .tool.on{background:var(--acc);border-color:var(--acc);color:#fff}.tool.on svg{color:#fff}
-.mapw{position:relative;margin-top:6px;border-radius:24px;overflow:hidden;background:var(--soft);height:min(60vh,82vw,560px)}
-.mapw svg.map{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.mapw{position:relative;margin-top:6px;border-radius:24px;overflow:hidden;background:var(--soft);height:min(62vh,120vw,600px)}
+#lmap{width:100%;height:100%;background:var(--soft);z-index:0}
+.mapw{isolation:isolate}
+.mapw .leaflet-control-zoom a{width:40px;height:40px;line-height:40px;font-size:20px;color:var(--ink);background:var(--card)}
+.mapw .leaflet-bar{border:0;border-radius:14px;overflow:hidden;box-shadow:0 3px 10px rgba(60,30,50,.12)}
+.mapw .leaflet-control-attribution{font-size:10px}
+.mapbtn{top:100px!important;right:10px!important}
 .map .ar path{fill:var(--card);stroke:var(--line);stroke-width:1.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .map .ar path.f{fill:var(--accT)}
 .map .lb text{fill:var(--sec);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:Fraunces,Georgia,serif}
 .map .pt circle{stroke:var(--card);stroke-width:1.6;vector-effect:non-scaling-stroke}
 .map .pt .k-s{fill:var(--soir)}.map .pt .k-m{fill:var(--midi)}.map .pt .k-x{fill:var(--sucre)}
 .map .pt .dim{opacity:.35}
-.mapbtn{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.mapbtn{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;gap:6px}
 .mapbtn button{width:42px;height:42px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:22px;font-weight:600;line-height:1;box-shadow:0 3px 10px rgba(60,30,50,.12);display:grid;place-items:center}
 .mapbtn svg{width:18px;height:18px}
 .maptip{text-align:center;color:var(--sec);font-size:13px;margin:10px 0 0}
@@ -442,6 +449,7 @@ function head(){
 }
 function shareBtn(list,label){return list.length&&list.length<=150?`<button type="button" class="shr" id="shl"><svg><use href="#i-share"/></svg>${label}</button>`:''}
 function render(){
+  mapKill();
   chips();
   const mapOn=S.vw==='map';
   $('#mapBtn').classList.toggle('on',mapOn);$('#mapBtn').setAttribute('aria-pressed',mapOn);
@@ -485,85 +493,49 @@ function render(){
   $('#main').innerHTML=h;
 }
 
-/* ---------- carte (SVG, sans fond de plan) ---------- */
-let ARR=null,MAP=null;
-const CX=2.3488,CY=48.8566,KX=Math.cos(CY*Math.PI/180)*1000,KY=1000;
-const px=(lng,lat)=>[(lng-CX)*KX,-(lat-CY)*KY];
+/* ---------- carte (Leaflet + fond de plan CARTO / OpenStreetMap) ---------- */
+let ARR=null,MAP=null,LM=null;
+const KCOL={s:'#5d2a55',m:'#c98316',x:'#d4517a'};
+const dark=()=>document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
 function mapHTML(list){
   const out=list.filter(o=>o.lat==null).length;
-  return `<div class="mapw"><svg class="map" id="map" role="img" aria-label="Carte des adresses"></svg>
-  <div class="mapbtn"><button type="button" data-zm="in" aria-label="Zoomer">+</button><button type="button" data-zm="out" aria-label="Dézoomer">−</button><button type="button" data-zm="fit" aria-label="Recentrer"><svg><use href="#i-target"/></svg></button></div></div>
-  <p class="maptip">Pince ou utilise + et − pour zoomer${list.some(o=>o.z==='Banlieue')?' · la banlieue est autour de Paris, fais glisser la carte':''}${out?' · '+out+' sans position':''}</p>`;
+  return `<div class="mapw"><div id="lmap" role="region" aria-label="Carte des adresses"></div>
+  <div class="mapbtn"><button type="button" data-zm="fit" aria-label="Recentrer"><svg><use href="#i-target"/></svg></button></div></div>
+  <p class="maptip">Touche un point pour ouvrir la fiche${out?' · '+out+' sans position':''}</p>`;
 }
+function mapKill(){if(LM){try{LM.remove()}catch(e){}LM=null;MAP=null}}
 function mapInit(list,z){
-  const svg=$('#map');if(!svg)return;
-  if(!ARR){svg.innerHTML='';fetch('arr.json').then(r=>r.json()).then(a=>{ARR=a;if($('#map')===svg)mapInit(list,z)}).catch(()=>{ARR=[];mapInit(list,z)});return}
-  const ns='http://www.w3.org/2000/svg';
-  let g='<g class="ar">',lb='<g class="lb">';
+  const el=$('#lmap');if(!el)return;
+  if(!window.L){el.innerHTML='<p class="maptip" style="padding:40px 16px">La carte n\'a pas pu se charger.</p>';return}
+  if(!ARR){fetch('arr.json').then(r=>r.json()).then(a=>{ARR=a;if($('#lmap')===el)mapInit(list,z)}).catch(()=>{ARR=[];mapInit(list,z)});return}
+  mapKill();
+  LM=L.map(el,{zoomControl:true,attributionControl:true,tap:true,minZoom:10,maxZoom:19,zoomSnap:.5});
+  LM.zoomControl.setPosition('topright');
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark()?'dark_all':'light_all')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}).addTo(LM);
+  let zb=null;
   for(const a of ARR){
-    let d='',sx=0,sy=0,n=0;
-    for(const ring of a.r){d+='M'+ring.map(([lng,lat])=>{const [x,y]=px(lng,lat);sx+=x;sy+=y;n++;return x.toFixed(1)+' '+y.toFixed(1)}).join('L')+'Z'}
-    g+=`<path d="${d}" class="${a.z===z?'f':''}" data-z="${a.z}"/>`;
-    lb+=`<text x="${(sx/n).toFixed(1)}" y="${(sy/n).toFixed(1)}">${a.z}</text>`;
+    const rings=a.r.map(r=>r.map(([g,t])=>[t,g]));const on=a.z===z;
+    const pg=L.polygon(rings,{color:on?KCOL[S.mode==='s'?'x':'s']:'#8a7f88',weight:on?2.2:1,opacity:on?.9:.45,fill:on,fillColor:KCOL[S.mode==='s'?'x':'s'],fillOpacity:.07,interactive:false}).addTo(LM);
+    if(on)zb=pg.getBounds();
   }
-  const pts=list.map((o,i)=>o.lat==null?null:[...px(o.lng,o.lat),i,o]).filter(Boolean);
-  const order=pts.slice().sort((a,b)=>(a[3].z===z?1:0)-(b[3].z===z?1:0));
-  let c='<g class="pt">';
-  for(const [x,y,i,o] of order)c+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" class="k-${kind(o)}${z&&o.z!==z?' dim':''}" data-i="${i}"/>`;
-  svg.innerHTML=g+'</g>'+lb+'</g>'+c+'</g>';
-  // cadrage
-  let bb;
-  if(z&&z!=='Banlieue'){const a=ARR.find(x=>x.z===z);if(a){const xs=[],ys=[];a.r.forEach(r=>r.forEach(([lng,lat])=>{const p=px(lng,lat);xs.push(p[0]);ys.push(p[1])}));bb=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}}
-  if(!bb){const P=z==='Banlieue'?pts:pts.filter(p=>p[3].z!=='Banlieue');const src=P.length?P:[[-60,-35],[60,35]];
-    bb=[Math.min(...src.map(p=>p[0])),Math.min(...src.map(p=>p[1])),Math.max(...src.map(p=>p[0])),Math.max(...src.map(p=>p[1]))];
-}
-  MAP={svg,pts,list,bb,vb:null};
+  const pts=[];
+  const order=list.slice().sort((a,b)=>(a.z===z?1:0)-(b.z===z?1:0));
+  for(const o of order){if(o.lat==null)continue;
+    const dim=z&&o.z!==z;
+    const m=L.circleMarker([o.lat,o.lng],{radius:7,color:'#fff',weight:1.6,fillColor:KCOL[kind(o)],fillOpacity:dim?.4:1,opacity:dim?.5:1}).addTo(LM);
+    m.on('click',()=>openInfo(o));m.bindTooltip(esc(o.n),{direction:'top',offset:[0,-6]});
+    pts.push([o.lat,o.lng,o]);
+  }
+  let bb=zb;
+  if(!bb){const P=z==='Banlieue'?pts:pts.filter(p=>p[2].z!=='Banlieue');const src=P.length?P:pts;
+    bb=src.length?L.latLngBounds(src.map(p=>[p[0],p[1]])):L.latLngBounds([[48.815,2.25],[48.902,2.42]])}
+  MAP={bb};
   mapFit();
+  setTimeout(()=>{if(LM){LM.invalidateSize();mapFit()}},60);
 }
-function mapFit(){if(!MAP)return;const r=MAP.svg.getBoundingClientRect(),W=r.width||360,H=r.height||500;
-  let [x0,y0,x1,y1]=MAP.bb;const pad=Math.max(4,(x1-x0)*.12,(y1-y0)*.12);x0-=pad;y0-=pad;x1+=pad;y1+=pad;
-  let w=Math.max(x1-x0,16),h=Math.max(y1-y0,16);const cx=(x0+x1)/2,cy=(y0+y1)/2;
-  if(w/h>W/H)h=w*H/W;else w=h*W/H;mapSet([cx-w/2,cy-h/2,w,h])}
-function mapSet(vb){
-  const r=MAP.svg.getBoundingClientRect(),W=r.width||360;
-  vb[2]=Math.min(Math.max(vb[2],6),900);vb[3]=vb[2]*((r.height||500)/W);
-  MAP.vb=vb;MAP.svg.setAttribute('viewBox',vb.map(v=>v.toFixed(2)).join(' '));
-  const u=vb[2]/W;// unités par pixel
-  const rad=(vb[2]<40?6.5:vb[2]<90?5.5:4.6)*u;
-  MAP.svg.querySelectorAll('.pt circle').forEach(c=>c.setAttribute('r',rad.toFixed(2)));
-  MAP.svg.querySelectorAll('.lb text').forEach(t=>{t.setAttribute('font-size',(vb[2]<40?20:15)*u);t.style.opacity=vb[2]<25?.5:1});
-}
-function mapZoom(f,sx,sy){const r=MAP.svg.getBoundingClientRect(),[x,y,w,h]=MAP.vb;
-  if(sx==null){sx=r.width/2;sy=r.height/2}
-  const mx=x+sx/r.width*w,my=y+sy/r.height*h,nw=Math.min(Math.max(w*f,6),900),nh=h*nw/w;
-  mapSet([mx-(mx-x)*nw/w,my-(my-y)*nh/h,nw,nh])}
-(function mapEvents(){
-  const P=new Map();let st=null,moved=false,t0=0;
-  const loc=e=>{const r=MAP.svg.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  document.addEventListener('pointerdown',e=>{if(!MAP||e.target.closest('#map')!==MAP.svg)return;
-    MAP.svg.setPointerCapture&&MAP.svg.setPointerCapture(e.pointerId);P.set(e.pointerId,loc(e));
-    if(P.size===1){moved=false;t0=Date.now()}
-    st={vb:MAP.vb.slice(),pts:[...P.values()].map(p=>p.slice())}});
-  document.addEventListener('pointermove',e=>{if(!MAP||!P.has(e.pointerId)||!st)return;P.set(e.pointerId,loc(e));
-    const r=MAP.svg.getBoundingClientRect(),cur=[...P.values()];
-    if(cur.length===1&&st.pts.length===1){const dx=cur[0][0]-st.pts[0][0],dy=cur[0][1]-st.pts[0][1];if(Math.hypot(dx,dy)>6)moved=true;
-      if(moved){const u=st.vb[2]/r.width;mapSet([st.vb[0]-dx*u,st.vb[1]-dy*u,st.vb[2],st.vb[3]])}}
-    else if(cur.length>=2&&st.pts.length>=2){moved=true;
-      const d0=Math.hypot(st.pts[0][0]-st.pts[1][0],st.pts[0][1]-st.pts[1][1])||1,d1=Math.hypot(cur[0][0]-cur[1][0],cur[0][1]-cur[1][1])||1;
-      const m0=[(st.pts[0][0]+st.pts[1][0])/2,(st.pts[0][1]+st.pts[1][1])/2],m1=[(cur[0][0]+cur[1][0])/2,(cur[0][1]+cur[1][1])/2];
-      const u=st.vb[2]/r.width,wx=st.vb[0]+m0[0]*u,wy=st.vb[1]+m0[1]*u,nw=st.vb[2]*d0/d1,nu=nw/r.width;
-      mapSet([wx-m1[0]*nu,wy-m1[1]*nu,nw,st.vb[3]*d0/d1])}});
-  const up=e=>{if(!MAP||!P.has(e.pointerId))return;const p=P.get(e.pointerId);P.delete(e.pointerId);
-    if(!P.size){if(!moved&&Date.now()-t0<600)mapTap(p);st=null}else st={vb:MAP.vb.slice(),pts:[...P.values()].map(q=>q.slice())}};
-  document.addEventListener('pointerup',up);document.addEventListener('pointercancel',e=>{P.delete(e.pointerId);if(!P.size)st=null});
-  document.addEventListener('wheel',e=>{if(!MAP||e.target.closest('#map')!==MAP.svg)return;e.preventDefault();const [x,y]=loc(e);mapZoom(e.deltaY>0?1.15:1/1.15,x,y)},{passive:false});
-})();
-function mapTap([sx,sy]){const r=MAP.svg.getBoundingClientRect(),[x,y,w]=MAP.vb,u=w/r.width,wx=x+sx*u,wy=y+sy*u;
-  let best=null,bd=24*u;for(const p of MAP.pts){const d=Math.hypot(p[0]-wx,p[1]-wy);if(d<bd){bd=d;best=p}}
-  if(best){openInfo(best[3]);return}
-  const el=document.elementFromPoint(r.left+sx,r.top+sy),pz=el&&el.closest&&el.closest('.ar path');
-  if(pz&&!view&&!SEL&&!S.q&&D.some(o=>pass(o)&&o.z===pz.dataset.z))go(pz.dataset.z)}
-window.addEventListener('resize',()=>{if(MAP&&document.contains(MAP.svg))mapFit()});
+function mapFit(){if(LM&&MAP)LM.fitBounds(MAP.bb,{padding:[18,18],maxZoom:16})}
+function mapZoom(f){if(LM)f<1?LM.zoomIn():LM.zoomOut()}
 
 /* ---------- partage ---------- */
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800)}
