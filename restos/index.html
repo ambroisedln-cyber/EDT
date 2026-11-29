@@ -513,8 +513,7 @@ function mapInit(list,z){
   mapKill();
   LM=L.map(el,{zoomControl:true,attributionControl:true,tap:true,minZoom:10,maxZoom:19,zoomSnap:.5});
   LM.zoomControl.setPosition('topright');
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/'+(dark()?'dark_all':'light_all')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,
-    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}).addTo(LM);
+  addTiles(LM,+(store.get('rp-tiles',0))||0);
   let zb=null;
   for(const a of ARR){
     const rings=a.r.map(r=>r.map(([g,t])=>[t,g]));const on=a.z===z;
@@ -535,6 +534,20 @@ function mapInit(list,z){
   MAP={bb};
   mapFit();
   setTimeout(()=>{if(LM){LM.invalidateSize();mapFit()}},60);
+}
+/* fonds de plan : si l'un ne répond pas, on passe automatiquement au suivant */
+const OSMA='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+const TILES=[
+  ()=>['https://{s}.basemaps.cartocdn.com/'+(dark()?'dark_all':'rastertiles/voyager')+'/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:OSMA+' © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}],
+  ()=>['https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:OSMA}],
+  ()=>['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — '+OSMA}]
+];
+function addTiles(map,i){
+  if(i>=TILES.length)i=0;
+  const [url,opt]=TILES[i]();let ok=0,bad=0,switched=false;
+  const layer=L.tileLayer(url,opt).addTo(map);
+  layer.on('tileload',()=>{ok++;if(ok===1)store.set('rp-tiles',i)});
+  layer.on('tileerror',()=>{bad++;if(!ok&&bad>=3&&!switched&&LM===map){switched=true;map.removeLayer(layer);if(i+1<TILES.length)addTiles(map,i+1);else{store.set('rp-tiles',0);const n=document.createElement('p');n.className='maptip';n.style.cssText='position:absolute;left:0;right:0;top:8px;z-index:500;margin:0';n.textContent='Fond de plan indisponible pour le moment';map.getContainer().appendChild(n)}}});
 }
 function mapFit(){if(LM&&MAP)LM.fitBounds(MAP.bb,{padding:[18,18],maxZoom:16})}
 function mapZoom(f){if(LM)f<1?LM.zoomIn():LM.zoomOut()}
