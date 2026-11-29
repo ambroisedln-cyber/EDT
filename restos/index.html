@@ -555,9 +555,9 @@ function openShare(title,text,url){
   $('#dShare').showModal();
 }
 const line1=o=>[o.c,where(o),o.r!=null?'★ '+fmt(o.r):''].filter(Boolean).join(' · ');
-function shareOne(o){openShare('Partager',`${o.n}\n${line1(o)}\n${o.a}${o.z!=='Banlieue'?', '+zl(o.z):''}\n${maps(o)}`,APP+'#p-'+o._i)}
-function shareList(list){const L=list.slice(0,150);
-  openShare('Partager '+plural(L.length),L.map(o=>'• '+o.n+' — '+line1(o)).join('\n'),APP+'#s-'+L.map(o=>o._i).join('-'))}
+function shareOne(o){openShare('Partager',`${o.n}\n${line1(o)}\n${o.a}${o.z!=='Banlieue'?', '+zl(o.z):''}\n${maps(o)}`,o._c?APP:APP+'#p-'+o._i)}
+function shareList(list){const L=list.slice(0,150),ids=L.filter(o=>!o._c).map(o=>o._i);
+  openShare('Partager '+plural(L.length),L.map(o=>'• '+o.n+' — '+line1(o)).join('\n'),ids.length?APP+'#s-'+ids.join('-'):APP)}
 
 /* ---------- ajout / suppression ---------- */
 let BASE=[];
@@ -626,6 +626,7 @@ function saveAdd(){
   keepDraft();const o=draft,sw=addKind==='s';
   if(!o.n){st('Il manque le nom.',true);$('#aN').focus();return}
   if(o.u&&!/^https:\/\//.test(o.u))o.u=/^http:\/\//.test(o.u)?o.u.replace('http:','https:'):'https://'+o.u.replace(/^\/+/,'');
+  if(store.get('rp-custom',[]).length>=300){st('Tu as atteint 300 adresses ajoutées : supprimes-en avant d\'en ajouter.',true);return}
   const cus=store.get('rp-custom',[]),cid=cus.reduce((m,x)=>Math.max(m,x.cid),0)+1;
   const cp=o.z==='Banlieue'?'':(o.z==='1'?'75001':'750'+String(o.z).padStart(2,'0'));
   const ctr=(ARRC[o.z]||ARRC['11']);
@@ -706,13 +707,27 @@ const RECOVERY=/type=recovery/.test(location.hash)||/type=recovery/.test(locatio
 let uid=null,umail='',syncOn=false,wTimer=null,wChain=Promise.resolve(),loaded=false;
 const TO=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms||10000))]);
 const snapState=()=>({favs:[...favs],tests:[...tests],custom:store.get('rp-custom',[]),hidden:store.get('rp-hidden',[])});
-function touch(){save();queueWrite()}
+let rev=0;
+function touch(){save();if(uid){rev++;store.set('rp-dirty',true)}queueWrite()}
 function queueWrite(){if(!uid||!loaded)return;clearTimeout(wTimer);wTimer=setTimeout(()=>{
-  const row={user_id:uid,data:snapState(),updated_at:new Date().toISOString()};
-  wChain=wChain.then(()=>TO(sb.from('restos_state').upsert(row))).then(r=>{if(r&&r.error)throw r.error;store.set('rp-dirty',false)}).catch(()=>{store.set('rp-dirty',true)})},500)}
+  const me=uid,r0=rev,row={user_id:me,data:snapState(),updated_at:new Date().toISOString()};
+  wChain=wChain.then(()=>{if(uid!==me)return;return TO(sb.from('restos_state').upsert(row)).then(r=>{if(r&&r.error)throw r.error;if(rev===r0&&uid===me)store.set('rp-dirty',false)})})
+    .catch(()=>{store.set('rp-dirty',true);toast('Pas de connexion : tes changements seront envoyés plus tard')})},500)}
+/* nettoie ce qui vient du serveur ou du téléphone avant de l'utiliser */
+const strs=(a,n)=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.length<300).slice(0,n):[];
+const txt=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+const num=(v,lo,hi)=>Number.isFinite(+v)&&v!==null&&v!==''&&+v>=lo&&+v<=hi?+v:null;
+function cleanCustom(a){if(!Array.isArray(a))return[];const seen=new Set();return a.filter(o=>o&&typeof o==='object'&&Number.isInteger(o.cid)&&o.cid>0&&!seen.has(o.cid)&&seen.add(o.cid)).slice(0,300).map(o=>{
+  const sw=!!o.sw,F=sw?FAMS_S:FAMS_R,h=Array.isArray(o.h)&&o.h.length===7&&o.h.every(d=>d===null||(Array.isArray(d)&&d.every(r=>Array.isArray(r)&&r.length===2&&r.every(x=>Number.isFinite(x)&&x>=0&&x<=2880))))?o.h:null;
+  const r={cid:o.cid,n:txt(o.n,80)||'Sans nom',u:/^https:\/\/[^\s"'<>]+$/.test(o.u||'')?txt(o.u,300):'',c:txt(o.c,60),fam:F.includes(o.fam)?o.fam:F[0],a:txt(o.a,120),q:txt(o.q,200),
+    r:num(o.r,0,5),k:num(o.k,0,1e7)||0,g:'',d:txt(o.d,300),note:'',t:sw?'S':(o.t==='M'?'M':'A'),z:ZONES.includes(o.z)?o.z:'Banlieue',city:txt(o.city,60),p:false,tested:false,few:!!o.few,limite:false,bib:false,mich:false,gm:'',
+    pr:[1,2,3,4].includes(o.pr)?o.pr:0,L:txt(o.L,1200),lat:num(o.lat,48,50),lng:num(o.lng,1.5,3.2),h};
+  if(r.lat==null||r.lng==null){r.lat=null;r.lng=null}
+  if(sw)r.sw=true;return r})}
 function applyState(d){
-  favs=new Set(d.favs||[]);tests=new Set(d.tests||[]);
-  store.set('rp-custom',Array.isArray(d.custom)?d.custom:[]);store.set('rp-hidden',Array.isArray(d.hidden)?d.hidden:[]);
+  d=d&&typeof d==='object'?d:{};
+  favs=new Set(strs(d.favs,2000));tests=new Set(strs(d.tests,2000));
+  store.set('rp-custom',cleanCustom(d.custom));store.set('rp-hidden',strs(d.hidden,2000));
   save();rebuild();if(D.length){head();render();if($('#dInfo').open&&lastInfo){const o=D.find(x=>id(x)===id(lastInfo));o?openInfo(o):$('#dInfo').close()}}
 }
 function acctBtn(){const b=$('#acct');b.classList.toggle('on',!!uid);$('#acctT').textContent=uid?'Ma liste perso · '+umail:'Se connecter · créer un compte'}
@@ -721,7 +736,7 @@ async function loadRemote(){
     const r=await TO(sb.from('restos_state').select('data').eq('user_id',uid).maybeSingle());
     if(r.error)throw r.error;
     if(r.data&&r.data.data){
-      if(store.get('rp-dirty',false)&&store.get('rp-owner','')===uid){loaded=true;queueWrite()}
+      if(store.get('rp-dirty',false)&&store.get('rp-owner','')===uid){applyState(snapState());loaded=true;queueWrite()}
       else applyState(r.data.data);
     }else{
       // premier passage : on part de ce qui est déjà sur ce téléphone
@@ -730,8 +745,13 @@ async function loadRemote(){
       applyState(d);loaded=true;queueWrite();
     }
     loaded=true;syncOn=true;store.set('rp-owner',uid);
-  }catch(e){loaded=true}
+  }catch(e){
+    // échec du chargement : on n'écrit RIEN sur le compte tant que la liste n'a pas été lue,
+    // pour ne jamais écraser la sauvegarde avec une version incomplète
+    loaded=false;clearTimeout(loadRemote.t);loadRemote.t=setTimeout(()=>{if(uid&&!loaded)loadRemote()},15000);
+  }
 }
+window.addEventListener('online',()=>{if(uid){loaded?(store.get('rp-dirty',false)&&queueWrite()):loadRemote()}});
 async function useSession(session){
   const u=session&&session.user;
   if(!u){uid=null;umail='';loaded=false;syncOn=false;acctBtn();return}
@@ -751,7 +771,7 @@ async function initSync(){
   ready=true;
   if(pendSes)await useSession(pendSes);
   try{const r=await TO(sb.auth.getSession(),6000);if(r&&r.data&&r.data.session){await useSession(r.data.session);if(RECOVERY)showRec()}}catch(e){}
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&uid&&loaded&&!store.get('rp-dirty',false))loadRemote()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden||!uid)return;if(!loaded||!store.get('rp-dirty',false))loadRemote();else queueWrite()});
 }
 let aMode='in';
 function openAcct(mode){
@@ -763,9 +783,9 @@ function openAcct(mode){
     <div id="wipe"><button type="button" class="shr" id="wipeB">Repartir de la liste d'origine</button></div>
     <button type="button" class="shr main" id="logout">Se déconnecter</button>`;
     $('#acbk').onclick=()=>$('#dAcct').close();
-    $('#logout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}uid=null;applyState({});store.set('rp-owner','');acctBtn();$('#dAcct').close();toast('Déconnecté')};
+    $('#logout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}uid=null;clearTimeout(wTimer);applyState({});store.set('rp-owner','');store.set('rp-dirty',false);acctBtn();$('#dAcct').close();toast('Déconnecté')};
     $('#wipeB').onclick=()=>{$('#wipe').innerHTML=`<div class="ainfo">Effacer tes favoris, tes testés, tes ajouts et tes suppressions ? C'est définitif.</div><button type="button" class="shr main" id="wipeY" style="background:#b3261e">Tout effacer</button><button type="button" class="shr" id="wipeN">Annuler</button>`;
-      $('#wipeN').onclick=()=>openAcct('me');$('#wipeY').onclick=()=>{applyState({});queueWrite();$('#dAcct').close();toast('Ta liste repart de zéro')}};
+      $('#wipeN').onclick=()=>openAcct('me');$('#wipeY').onclick=()=>{applyState({});touch();$('#dAcct').close();toast('Ta liste repart de zéro')}};
   }else{
     const T={in:['Se connecter','Connecte-toi avec ton compte habituel pour retrouver ta liste perso sur tous tes appareils.','Pas encore de compte ? En créer un'],up:['Créer mon compte','Crée ton compte avec ton e-mail : tu pourras ajouter, supprimer et cocher tes adresses sans toucher à la liste des autres.','J\'ai déjà un compte'],reset:['Envoyer le lien','Indique ton e-mail : tu recevras un lien pour choisir un nouveau mot de passe.','Retour à la connexion'],newpass:['Enregistrer','Choisis ton nouveau mot de passe.','']}[aMode];
     A.innerHTML=`<div class="sh-h"><button type="button" class="bk" id="acbk" aria-label="Retour"><svg><use href="#i-back"/></svg></button><h3 class="serif">${aMode==='up'?'Ma liste perso':aMode==='in'?'Connexion':'Mot de passe'}</h3></div>
@@ -869,7 +889,7 @@ function openInfo(o){
   </div>
   <div class="sheet">
     <div class="acts2">
-      <a class="main" href="${esc(o.u||searchSite(o))}" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>${o.u?'Site web':'Trouver le site'}</a>
+      <a class="main" href="${esc(/^https:\/\//.test(o.u||'')?o.u:searchSite(o))}" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>${/^https:\/\//.test(o.u||'')?'Site web':'Trouver le site'}</a>
       <a href="${esc(maps(o))}" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg>Itinéraire</a>
     </div>
     <div class="acts3">
@@ -918,9 +938,9 @@ $('#main').addEventListener('keydown',e=>{const c=e.target.closest('.card');if(c
 for(const d of ['#dSort','#dFilt','#dInfo','#dShare','#dAdd','#dAcct'])$(d).addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 $('#dFilt').addEventListener('close',()=>{if(fSnap){Object.assign(S,JSON.parse(fSnap));fSnap=null;save();render()}});
 function fromLink(){const h=location.hash.slice(1);let m;
-  if((m=/^p-(\d+)$/.exec(h))&&byI(+m[1])){const o=byI(+m[1]);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  if((m=/^p-(\d{1,3})$/.exec(h))&&+m[1]<1000&&byI(+m[1])){const o=byI(+m[1]);try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
     if(!!o.sw!==(S.mode==='s'))setMode(o.sw?'s':'r',true);openInfo(o);return true}
-  if((m=/^s-([\d-]+)$/.exec(h))){const ids=[...new Set(m[1].split('-').map(Number))].filter(i=>byI(i));if(ids.length){SEL=ids;view='';S.q='';render();return true}}
+  if((m=/^s-([\d-]+)$/.exec(h))){const ids=[...new Set(m[1].split('-').slice(0,200).map(Number))].filter(i=>i<1000&&byI(i));if(ids.length){SEL=ids;view='';S.q='';render();return true}}
   return false}
 window.addEventListener('hashchange',()=>{if(D.length)fromLink()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D.length){render();if($('#dInfo').open&&lastInfo)openInfo(lastInfo)}});
@@ -931,7 +951,7 @@ const io=new IntersectionObserver(([en])=>$('#bar').classList.toggle('stuck',!en
 io.observe(document.querySelector('header'));
 
 Promise.all([fetch('data.json').then(r=>r.json()),fetch('sweet.json').then(r=>r.json())]).then(([d,sw])=>{
-  BASE=[...d,...sw].map((o,i)=>Object.assign(o,{_i:i}));rebuild();fetch('arr.json').then(r=>r.json()).then(a=>{ARR=ARR||a;a.forEach(x=>{let sx=0,sy=0,n=0;x.r[0].forEach(([g,t])=>{sx+=g;sy+=t;n++});ARRC[x.z]=[sx/n,sy/n]})}).catch(()=>{});
+  BASE=[...d,...sw].map((o,i)=>Object.assign(o,{_i:i}));store.set('rp-custom',cleanCustom(store.get('rp-custom',[])));rebuild();fetch('arr.json').then(r=>r.json()).then(a=>{ARR=ARR||a;a.forEach(x=>{let sx=0,sy=0,n=0;x.r[0].forEach(([g,t])=>{sx+=g;sy+=t;n++});ARRC[x.z]=[sx/n,sy/n]})}).catch(()=>{});
   tests=new Set(tests||[]);
   view=fromHash();setMode(S.mode,true);fromLink();initSync();
 }).catch(()=>{$('#sub').textContent='Impossible de charger la liste.'});
