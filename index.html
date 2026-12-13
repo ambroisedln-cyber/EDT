@@ -1264,7 +1264,8 @@ const PEN='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="c
 /* Étapes (hébergements) et trajets */
 
 const TMODES=['Train','Bus','Avion','Voiture','Bateau','Métro','Taxi','À pied'];
-const legSegs=t=>{if(t.sg&&t.sg.length)return t.sg;const M=t.m||[];if(!M.length)return[{m:'',h:t.h||'',f:t.f||'',to:t.to||'',t:t.t||''}];return M.map((m,i)=>({m,h:i?'':(t.h||''),f:i?'':(t.f||''),to:i===M.length-1?(t.to||''):'',t:i?'':(t.t||'')}))};
+const segSort=L=>{let last='';return (L||[]).map((x,i)=>{if(x&&x.h)last=x.h;return{x,k:(x&&x.h)||last,i}}).sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:a.i-b.i).map(o=>o.x)};
+const legSegs=t=>{if(t.sg&&t.sg.length)return segSort(t.sg);const M=t.m||[];if(!M.length)return[{m:'',h:t.h||'',f:t.f||'',to:t.to||'',t:t.t||''}];return M.map((m,i)=>({m,h:i?'':(t.h||''),f:i?'':(t.f||''),to:i===M.length-1?(t.to||''):'',t:i?'':(t.t||'')}))};
 const MIC={Train:'🚆',Bus:'🚌',Avion:'✈️',Voiture:'🚗',Bateau:'⛴️','Métro':'🚇',Taxi:'🚕','À pied':'🚶'};
 const segLine=s0=>{const r=[s0.f&&short(s0.f),s0.to&&short(s0.to)].filter(Boolean).join(' → ');return '<span class="vsg">'+(s0.m?'<i>'+(MIC[s0.m]||'•')+'</i>':'')+'<span>'+[s0.h||s0.ha?'<b>'+(s0.h?HM(s0.h):'')+(s0.ha?' → '+HM(s0.ha):'')+'</b>':'',s0.m?esc(s0.m):'',r?esc(r):'',s0.t?esc(s0.t):''].filter(Boolean).join(' · ')+'</span></span>'};
 const vStays=v=>(v.st&&v.st.length)?v.st.slice().sort((a,b)=>a.a.localeCompare(b.a)):[Object.assign({l:v.l,a:v.a,b:v.b,_i:1},v.info||{})];
@@ -1273,7 +1274,7 @@ const vLegs=v=>{const L=[];L.push(Object.assign({},v.go||{},{w:'go',k:'Aller',d:
   return L.sort((a,b)=>(a.d+(a.h||'')).localeCompare(b.d+(b.h||''))||(a.w==='go'?-1:a.w==='back'?1:0))};
 const legTo=(v,t)=>t.to||(t.w==='go'?((stayOn(v,t.d)||vStays(v)[0]||{}).l||v.l||''):'');
 const short=x=>(x||'').split(',')[0];
-const legRoute=(v,t)=>{const SG=t.sg&&t.sg.length?t.sg:null,f=short(SG?SG[0].f:t.f),to=short((SG&&SG[SG.length-1].to)||legTo(v,t));return f&&to?f+' → '+to:to?'→ '+to:f?'Depuis '+f:''};
+const legRoute=(v,t)=>{const SG=t.sg&&t.sg.length?segSort(t.sg):null,f=short(SG?SG[0].f:t.f),to=short((SG&&SG[SG.length-1].to)||legTo(v,t));return f&&to?f+' → '+to:to?'→ '+to:f?'Depuis '+f:''};
 const vActs=t=>{let h='';const SG=(t.sg||[]).filter(x=>(x.lk||[]).length||(x.df||[]).length),multi=(t.sg||[]).length>1;
   SG.forEach(x=>{const n=(x.lk||[]).length+(x.df||[]).length,lb='Billet'+(multi&&x.m?' '+x.m.toLowerCase():'');(x.lk||[]).forEach((u,j)=>{h+='<a class="vab" href="'+esc(urlOf(u))+'" target="_blank" rel="noopener">'+TKT+lb+(n>1?' '+(j+1):'')+'</a>'});(x.df||[]).forEach((f,j)=>{h+='<a class="vab" href="#" data-fid="'+esc(f.id)+'">'+TKT+lb+(n>1?' '+((x.lk||[]).length+j+1):'')+'</a>'})});
   const lk=t.lk||[],df=t.df||[],n=lk.length+df.length;
@@ -1311,8 +1312,9 @@ function segBlock(k,s0,i,n){const nb=(s0.df||[]).length+(s0.lk||[]).length;
     +'<label class="vfile"><span data-sgl="'+k+'|'+i+'">'+((s0.df||[]).length?'✓ '+(s0.df||[]).length+' billet'+((s0.df||[]).length>1?'s':'')+' joint'+((s0.df||[]).length>1?'s':'')+' · ':'')+'Joindre le billet '+(s0.m?esc(s0.m.toLowerCase()):'')+' (PDF, photo)</span><input type="file" data-sgf="'+k+'|'+i+'" multiple></label></div>'}
 const segEditor=k=>{const L=V.sg[k],n=L.length;return '<div id="sged-'+k+'"><div class="vsegs">'+L.map((s0,i)=>segBlock(k,s0,i,n)).join('<div class="vsegc">correspondance</div>')+'</div><button class="vadd" data-a="segadd" data-k="'+k+'">＋ Ajouter un moyen de transport</button></div>'};
 const readSegs=()=>{const d=$('#vtd');if(d)V.segd=d.value;document.querySelectorAll('[data-sk]').forEach(el=>{const L=V.sg&&V.sg[el.dataset.sk],s0=L&&L[+el.dataset.i];if(!s0)return;const f=el.dataset.sg;s0[f]=f==='lk'?el.value.split(/\s+/).filter(Boolean):el.value})};
+document.addEventListener('change',e=>{const el=e.target;if(!el||!el.matches||!el.matches('input[data-sk][data-sg="h"]'))return;const k=el.dataset.sk;readSegs();const L=V.sg&&V.sg[k];if(!L||L.length<2)return;const S2=segSort(L);if(S2.some((x,i)=>x!==L[i])){L.splice(0,L.length,...S2);segRedraw(k)}});
 const segRedraw=k=>{const el=document.getElementById('sged-'+k);if(el)el.outerHTML=segEditor(k)};
-const segsToLeg=(L,d)=>{const sg=(L||[]).map(x=>({m:x.m||'',h:x.h||'',ha:x.ha||'',f:(x.f||'').trim(),to:(x.to||'').trim(),t:(x.t||'').trim(),lk:x.lk||[],df:x.df||[]}));
+const segsToLeg=(L,d)=>{const sg=segSort(L||[]).map(x=>({m:x.m||'',h:x.h||'',ha:x.ha||'',f:(x.f||'').trim(),to:(x.to||'').trim(),t:(x.t||'').trim(),lk:x.lk||[],df:x.df||[]}));
   return{d,sg,m:sg.map(x=>x.m).filter(Boolean),h:(sg[0]||{}).h||'',ha:(sg[sg.length-1]||{}).ha||'',f:(sg[0]||{}).f||'',to:(sg[sg.length-1]||{}).to||'',t:sg.map(x=>x.t).filter(Boolean).join(' · '),lk:[],df:[]}};
 function legEdit(v,vi,w){const nw=w==='new',t=nw?{d:vGoD(v)}:w==='go'?(v.go||{}):w==='back'?(v.back||{}):((v.tr||[])[+w]||{}),d=nw?'':(w==='go'?vGoD(v):w==='back'?vBkD(v):t.d),lab=w==='go'?'Aller':w==='back'?'Retour':'Trajet';
   V.sg=V.sg||{};if(!V.sg.leg||V.segk!==vi+'|'+w){const L=nw?[segNew()]:legSegs(t).map(x=>Object.assign({lk:[],df:[]},x));if(!nw&&L[0]&&((t.lk||[]).length||(t.df||[]).length)&&!(t.sg||[]).some(x=>(x.df||[]).length||(x.lk||[]).length)){L[0].lk=(L[0].lk||[]).concat(t.lk||[]);L[0].df=(L[0].df||[]).concat(t.df||[])}V.sg.leg=L;V.segk=vi+'|'+w;V.segd=d}
