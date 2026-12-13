@@ -1275,7 +1275,7 @@ const vLegs=v=>{const L=[];L.push(Object.assign({},v.go||{},{w:'go',k:'Aller',d:
 const legTo=(v,t)=>t.to||(t.w==='go'?((stayOn(v,t.d)||vStays(v)[0]||{}).l||v.l||''):'');
 const short=x=>(x||'').split(',')[0];
 const legRoute=(v,t)=>{const SG=t.sg&&t.sg.length?segSort(t.sg):null,f=short(SG?SG[0].f:t.f),to=short((SG&&SG[SG.length-1].to)||legTo(v,t));return f&&to?f+' → '+to:to?'→ '+to:f?'Depuis '+f:''};
-const vActs=t=>{let h='';const SG=(t.sg||[]).filter(x=>(x.lk||[]).length||(x.df||[]).length),multi=(t.sg||[]).length>1;
+const vActs=t=>{let h='';const SG=segSort(t.sg||[]).filter(x=>(x.lk||[]).length||(x.df||[]).length),multi=(t.sg||[]).length>1;
   SG.forEach(x=>{const n=(x.lk||[]).length+(x.df||[]).length,lb='Billet'+(multi&&x.m?' '+x.m.toLowerCase():'');(x.lk||[]).forEach((u,j)=>{h+='<a class="vab" href="'+esc(urlOf(u))+'" target="_blank" rel="noopener">'+TKT+lb+(n>1?' '+(j+1):'')+'</a>'});(x.df||[]).forEach((f,j)=>{h+='<a class="vab" href="#" data-fid="'+esc(f.id)+'">'+TKT+lb+(n>1?' '+((x.lk||[]).length+j+1):'')+'</a>'})});
   const lk=t.lk||[],df=t.df||[],n=lk.length+df.length;
   lk.forEach((u,j)=>{h+='<a class="vab" href="'+esc(urlOf(u))+'" target="_blank" rel="noopener">'+TKT+'Billet'+(n>1?' '+(j+1):'')+'</a>'});
@@ -1542,7 +1542,7 @@ async function showShare(id){document.body.classList.add('shr-mode');{const au=d
   const d=r.data||{},fd=k=>parse(k).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),cap=t=>t.charAt(0).toUpperCase()+t.slice(1),mp=a=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a);
   let h='<div class="shv">';
   if(r.kind==='vac'){document.title='Vacances · '+(d.l||'');h+='<div class="shk" style="--c:#30b0c7">Vacances</div><h1 class="hc1">'+esc(d.l||'Vacances')+'</h1><p class="sub hsubc">Du '+fd(d.a)+' au '+fd(d.b)+'</p>';
-    h+='<div class="card" style="--c:#30b0c7"><h2>Trajets</h2>'+(d.legs||[]).map(t=>'<div class="vtr" style="margin-bottom:8px"><div class="vtrm" style="cursor:default"><span class="vrl">'+esc(t.k)+'</span><span class="vrv"><b>'+cap(fd(t.d))+(t.h?' · '+HM(t.h):'')+'</b>'+(t.sg||[]).filter(x=>x.m||x.f||x.to||x.t||x.h||x.ha).map(segLine).join('')+'</span></div></div>').join('')+'</div>';
+    h+='<div class="card" style="--c:#30b0c7"><h2>Trajets</h2>'+(d.legs||[]).map(t=>'<div class="vtr" style="margin-bottom:8px"><div class="vtrm" style="cursor:default"><span class="vrl">'+esc(t.k)+'</span><span class="vrv"><b>'+cap(fd(t.d))+(t.h?' · '+HM(t.h):'')+'</b>'+segSort(t.sg||[]).filter(x=>x.m||x.f||x.to||x.t||x.h||x.ha).map(segLine).join('')+'</span></div></div>').join('')+'</div>';
     h+='<div class="card" style="--c:#30b0c7"><h2>Destinations et logements</h2>'+(d.st||[]).map(x=>{const ir=(l,v,href)=>v?'<'+(href?'a href="'+href+'"'+(href.startsWith('tel:')?'':' target="_blank" rel="noopener"'):'div')+' class="vir"><span class="vil">'+l+'</span><span class="viv">'+esc(v)+'</span></'+(href?'a':'div')+'>':'';
       return '<div class="vstay" style="margin-bottom:8px"><div class="vtrm" style="cursor:default"><span class="vrv"><b>'+esc(x.l)+'</b><small>'+fd(x.a)+' → '+fd(x.b)+'</small></span></div><div class="vinf">'+ir('Logement',x.h,x.h?mp(x.h):'')+ir('Accès',x.c)+ir('Réservation',x.r)+ir('Contact',x.n)+ir('Téléphone',x.t,x.t?'tel:'+x.t.replace(/[^\d+]/g,''):'')+'</div></div>'}).join('')+'</div>'}
   else{document.title=d.x||'Rendez-vous';h+='<div class="shk" style="--c:'+esc(d.col||'#8e8e93')+'">'+esc(d.c||'Rendez-vous')+'</div><h1 class="hc1">'+esc(d.x||'')+'</h1><p class="sub hsubc">'+cap(fd(d.k))+(d.h?' · '+HM(d.h)+(d.h2?' – '+HM(d.h2):''):'')+'</p>';
@@ -2555,6 +2555,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('click',e=>{const q=e.target;if(q&&q.dataset&&(q.dataset.gdate!==undefined||q.dataset.evdate!==undefined||q.dataset.rdate!==undefined)){try{if(q.showPicker)q.showPicker()}catch(x){}}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.type!=='date'){const c=e.target.closest('.add,.ef'),bt=c&&[...c.querySelectorAll('button')].find(q=>q.dataset.a&&q.dataset.a!=='gopt');bt&&bt.click()}});
 function mig(){
+  try{(S.vac||[]).forEach(v=>[v.go,v.back].concat(v.tr||[]).forEach(t=>{if(t&&Array.isArray(t.sg)&&t.sg.length>1){const sg=segSort(t.sg);t.sg=sg;t.h=sg[0].h||'';t.f=sg[0].f||'';t.to=sg[sg.length-1].to||t.to||'';t.ha=sg[sg.length-1].ha||'';t.m=sg.map(x=>x.m).filter(Boolean);const tx=sg.map(x=>x.t).filter(Boolean).join(' · ');if(tx)t.t=tx}}))}catch(e){}
   Object.values(S.g||{}).forEach(L=>(L||[]).forEach(x=>{if(x&&x.ra&&!x.d&&/^\d{4}-\d\d-\d\d/.test(x.ra))x.d=x.ra.slice(0,10)}));
   Object.values(S.days||{}).forEach(d=>(d.r||[]).forEach(x=>{if(typeof x.nt==='string')x.nt=x.nt.replace(/^🧾 /,'')}));
   Object.values(S.days||{}).forEach(d=>(d.r||[]).forEach(x=>{if(x.pr&&String(x.pr).trim()){x.nt=(x.nt?x.nt+'\n':'')+'À prévoir : '+x.pr}delete x.pr}));
