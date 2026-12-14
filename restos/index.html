@@ -76,6 +76,14 @@ h1 em{font-style:italic;color:var(--accI)}
 .tool small{font-weight:500;color:var(--sec);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
 .tool .n{background:var(--acc);color:#fff;border-radius:10px;font-size:12px;min-width:20px;height:20px;padding:0 6px;display:inline-grid;place-items:center}
 .tool .n[hidden]{display:none}
+.tool .tx{display:none;width:15px!important;height:15px!important;margin-left:1px;opacity:.9}
+.tool.on .tx{display:block}
+.exitbar{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:6px 6px 6px 14px;border-radius:999px;background:var(--acc);color:#fff;box-shadow:0 6px 18px rgba(60,30,50,.18)}
+.exitbar[hidden]{display:none}
+.exitbar span{flex:1;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exitbar button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px 0 10px;border:0;border-radius:999px;background:#fff;color:var(--acc);font-weight:700;font-size:14px}
+.exitbar button svg{width:16px;height:16px}
+
 .chips:empty{display:none}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -18px 0;padding:2px 18px 2px}
 .chips::-webkit-scrollbar{display:none}
@@ -363,7 +371,8 @@ main#main{padding-bottom:96px}
       <button class="x" id="qx" aria-label="Effacer"><svg><use href="#i-x"/></svg></button>
     </div>
   </div>
-  <div class="tools"><button type="button" class="tool near" data-a="near" id="nearBtn" aria-pressed="false"><svg><use href="#i-target"/></svg><span>Autour de moi</span></button><button type="button" class="tool" data-a="sort"><svg><use href="#i-sort"/></svg>Trier <small id="sortLbl"></small></button><button type="button" class="tool" data-a="filt"><svg><use href="#i-filter"/></svg>Filtres <span class="n" id="nFilt" hidden></span></button><button type="button" class="tool" data-a="map" id="mapBtn"><svg><use href="#i-map"/></svg><span>Carte</span></button></div>
+  <div class="tools"><button type="button" class="tool near" data-a="near" id="nearBtn" aria-pressed="false"><svg><use href="#i-target"/></svg><span>Autour de moi</span><svg class="tx"><use href="#i-x"/></svg></button><button type="button" class="tool" data-a="sort"><svg><use href="#i-sort"/></svg>Trier <small id="sortLbl"></small></button><button type="button" class="tool" data-a="filt"><svg><use href="#i-filter"/></svg>Filtres <span class="n" id="nFilt" hidden></span></button><button type="button" class="tool" data-a="map" id="mapBtn"><svg><use href="#i-map"/></svg><span>Carte</span></button></div>
+  <div class="exitbar" id="exitBar" hidden><span id="exitTxt"></span><button type="button" id="exitBtn"><svg><use href="#i-back"/></svg><b id="exitLbl">Retour</b></button></div>
   <div class="chips" id="chips"></div>
 </div></div>
 
@@ -514,7 +523,11 @@ function render(){
   chips();
   const mapOn=S.vw==='map';
   $('#mapBtn').classList.toggle('on',mapOn);$('#mapBtn').setAttribute('aria-pressed',mapOn);
-  $('#mapBtn').innerHTML=mapOn?'<svg><use href="#i-list"/></svg><span>Liste</span>':'<svg><use href="#i-map"/></svg><span>Carte</span>';
+  $('#mapBtn').innerHTML='<svg><use href="#i-map"/></svg><span>Carte</span><svg class="tx"><use href="#i-x"/></svg>';
+  {const near=S.sort==='d'&&!view&&!SEL&&!S.q,eb=$('#exitBar');
+   eb.hidden=!(mapOn||near);eb.dataset.k=mapOn?'map':'near';
+   $('#exitTxt').textContent=mapOn?'Vue carte':'Autour de moi';
+   $('#exitLbl').textContent='Quitter';}
   document.body.classList.toggle('inview',(!!view||!!SEL)&&!S.q);
   let all=D.filter(o=>pass(o));
   if(SEL&&!S.q){
@@ -1131,6 +1144,7 @@ function openInfo(o){
 let qt;$('#q').addEventListener('input',e=>{S.q=e.target.value;clearTimeout(qt);qt=setTimeout(render,120)});
 $('#qx').onclick=()=>{S.q='';$('#q').value='';render();$('#q').focus()};
 function clearSel(){SEL=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}view='';render();window.scrollTo(0,0)}
+$('#exitBtn').onclick=()=>{if($('#exitBar').dataset.k==='map'){S.vw='list';save();render()}else $('#nearBtn').click()};
 $('#nearBtn').onclick=()=>{if(S.sort==='d'){S.sort=S.prevSort&&S.prevSort!=='d'?S.prevSort:'c';save();render();return}
   S.prevSort=S.sort;S.sort='d';save();if(!HERE)locate(render);render();window.scrollTo({top:0,behavior:'smooth'})};
 $('#back').onclick=()=>{if(SEL){clearSel();return}if(history.state&&history.state.z)history.back();else go('')};
