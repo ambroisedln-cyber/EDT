@@ -537,9 +537,10 @@ a.chip{text-decoration:none}
 textarea.tna{max-height:none!important;overflow-y:auto}
 
 /* Anniversaire dans le planning du jour */
-.bdb{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;width:fit-content;max-width:100%;margin:0 auto 8px;padding:4px 30px 4px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 8%,transparent);color:var(--c);font-size:13px;line-height:1.3}
-.bdb b{font-weight:500}
-.bdx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--c);opacity:.6}
+.bdb{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;width:fit-content;max-width:100%;margin:2px auto 12px;padding:9px 38px 9px 16px;border-radius:999px;background:linear-gradient(135deg,#ff3d9a,#e0157a);color:#fff;font-size:15.5px;line-height:1.3;box-shadow:0 4px 14px rgba(224,21,122,.32)}
+.bdb .bde{font-size:19px;line-height:1}
+.bdb b{font-weight:700}.bdb .bda{opacity:.85}
+.bdx{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:#fff;opacity:.75}
 
 .fpill{display:block;width:fit-content;max-width:100%;margin:4px auto 6px;padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--c) 9%,transparent);color:var(--c);font-size:13px;line-height:1.3;text-align:center}
 .fpill b{font-weight:500}
@@ -1456,7 +1457,7 @@ function vJour(){
   vacTrips(k).forEach(r=>rows.push(r));
   extOn(k).forEach(e=>rows.push({t:e.h||'00:00',h:'<div class="ev ext" '+sty('ext:'+e.cid)+'><div class="eh"><div class="et">'+HEAD(e.h,e.h2,e.cal,e.ti,'ext:'+e.cid)+(e.l?'<div class="em2">'+esc(e.l)+'</div>':'')+'</div><span class="exro" title="Agenda importé">↗</span></div></div>'}));
   rows.sort((m,n)=>m.t.localeCompare(n.t));
-  B.plan='<div class="card" id="plan"><h2 style="display:flex;justify-content:space-between;align-items:center">Planning de la journée<button class="plus" data-a="jplus">'+(V.jp?'×':'＋')+'</button></h2>'+datesOn(k).map(x=>'<div class="bdb" '+sty('Date')+'><span><b>Anniversaire</b> · '+esc(x.n)+'</span><button class="bdx" data-a="ddx" data-i="'+S.dates.indexOf(x)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>').join('')+wk+(V.jp?qaChips()+(V.qa?qaCard():''):'')+(rows.length?rows.map(r=>r.h).join(''):'<div class="em">Rien de prévu</div>')+'</div>';
+  B.plan='<div class="card" id="plan"><h2 style="display:flex;justify-content:space-between;align-items:center">Planning de la journée<button class="plus" data-a="jplus">'+(V.jp?'×':'＋')+'</button></h2>'+datesOn(k).map(x=>{const ag=+k.slice(0,4)-(+String(x.d||'').slice(0,4));return '<div class="bdb"><span class="bde">🎂</span><span><b>Anniversaire de '+esc(x.n)+'</b>'+(ag>1&&ag<120?' <span class="bda">· '+ag+' ans</span>':'')+'</span><button class="bdx" data-a="ddx" data-i="'+S.dates.indexOf(x)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'}).join('')+wk+(V.jp?qaChips()+(V.qa?qaCard():''):'')+(rows.length?rows.map(r=>r.h).join(''):'<div class="em">Rien de prévu</div>')+'</div>';
   B.tasks='<div class="card" id="tasks"><h2>À faire ce jour</h2>'+(()=>{const G=gd(k),R=rOn(k),gr=o=>taskRow(o.x,o.i,'gt','data-s="'+o.s+'"',o.s,gname(o.s),1),fd=x=>x&&x.f&&!x.cx;
     if(!d.t.length&&!G.length&&!R.length)return todoList(d.t,'dt','','d');
     // Ordre par défaut : récurrentes à faire, puis les autres, puis les faites. Un ordre choisi à la main (glisser) prime.
