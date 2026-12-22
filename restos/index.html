@@ -436,7 +436,7 @@ const id=o=>o.n+'|'+o.a;
 const fmt=x=>x==null?'–':String(x).replace('.',',');
 const where=o=>o.z==='Banlieue'?(o.city||'Banlieue'):zl(o.z);
 const maps=o=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(o.n+', '+o.q);
-const searchSite=o=>'https://www.google.com/search?q='+encodeURIComponent(o.n.replace(/\s*\(.*?\)\s*/g,' ')+' '+(o.city||'Paris')+' site officiel');
+const searchSite=o=>'https://www.google.com/search?q='+encodeURIComponent(o.n.replace(/\s*\(.*?\)\s*/g,' ')+' '+(o.q||o.city||'Paris'));
 const guide=o=>[o.bib?'Bib Gourmand':'',o.mich&&!o.bib?'Michelin':'',o.gm?'G&M '+o.gm:''].filter(Boolean);
 const plural=n=>n?n+(n>1?' adresses':' adresse'):'Aucune adresse';
 const kind=o=>o.sw?'x':o.t==='M'?'m':'s';
@@ -1102,7 +1102,7 @@ function openInfo(o){
   </div>
   <div class="sheet">
     <div class="acts2">
-      <a class="main" href="${esc(/^https:\/\//.test(o.u||'')?o.u:searchSite(o))}" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>${/^https:\/\//.test(o.u||'')?'Site web':'Trouver le site'}</a>
+      <a class="main" href="${esc(/^https?:\/\//.test(o.u||'')?o.u:searchSite(o))}" target="_blank" rel="noopener"><svg><use href="#i-globe"/></svg>${/^https?:\/\//.test(o.u||'')?'Site web':'Voir sur Google'}</a>
       <a href="${esc(maps(o))}" target="_blank" rel="noopener"><svg><use href="#i-pin"/></svg>Itinéraire</a>
     </div>
     <div class="acts3">
