@@ -1,11 +1,11 @@
 {
-  "name": "Cabine +1",
-  "short_name": "Cabine +1",
+  "name": "Plan backyard",
+  "short_name": "Backyard",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#f3f2ea",
+  "theme_color": "#6b6733",
   "lang": "fr",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
